@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,9 +40,21 @@ export async function savePhoto(buffer) {
   return `cloudinary:${result.public_id}.${result.format}`;
 }
 
+const split = (key) => [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+
+/** Deletes the file for good. A file that is already gone is not an error. */
+export async function removePhoto(key) {
+  const [store, name] = split(key);
+  if (store !== 'cloudinary') return rm(join(uploadDir, basename(name)), { force: true });
+  const { result } = await cloudinary.uploader.destroy(name.slice(0, name.lastIndexOf('.')), {
+    type: 'authenticated', resource_type: 'image', invalidate: true,
+  });
+  if (result !== 'ok' && result !== 'not found') throw new Error(`Cloudinary did not delete a bill photo: ${result}`);
+}
+
 /** A link that works for 10 minutes. */
 export function photoLink(key, baseUrl) {
-  const [store, name] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  const [store, name] = split(key);
   if (store === 'cloudinary') {
     const dot = name.lastIndexOf('.');
     return cloudinary.utils.private_download_url(name.slice(0, dot), name.slice(dot + 1), {

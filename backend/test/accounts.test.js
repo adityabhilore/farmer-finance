@@ -66,6 +66,45 @@ test('bill photos and PDFs: real files only, private short-lived link', async ()
   assert.equal(tooBig.body.error.code, 'BAD_PHOTO');
 });
 
+test('deleting an account needs the password and removes every record and photo, only for that farmer', async () => {
+  const [f, other] = [await farmer(), await farmer()];
+  const add = async (who) => {
+    const farm = await who.farm();
+    const bill = await who.bill((await who.shop()).id, 100, { items: [item(100, { shares: [{ farmId: farm.id, quantity: 1 }] })] });
+    await who.pay(bill.id, 40).expect(201);
+    const { token } = (await request(app).post('/api/auth/login').send(who).expect(200)).body;
+    const send = () => request(app).post(`/api/purchases/${bill.id}/photo`).set('Authorization', `Bearer ${token}`)
+      .attach('photo', Buffer.from('%PDF-1.4\n%%EOF\n'), 'bill.pdf').expect(201);
+    const link = async () => new URL((await who.call('get', `/purchases/${bill.id}/photo`).expect(200)).body.url).pathname;
+    await send();
+    const replaced = await link();
+    await send();
+    return [replaced, await link()];
+  };
+  const [replaced, photo] = await add(f);
+  const [, otherPhoto] = await add(other);
+  await request(app).get(replaced).expect(404);
+  await request(app).get(photo).expect(200);
+
+  assert.equal((await f.call('post', '/auth/delete-account', { password: 'wrong-one' }).expect(400)).body.error.fields.password, 'wrongPassword');
+  await f.call('post', '/auth/delete-account', {}).expect(400);
+  await request(app).post('/api/auth/delete-account').send({ password: f.password }).expect(401);
+  assert.equal((await f.call('get', '/snapshot').expect(200)).body.purchases.length, 1);
+
+  await f.call('post', '/auth/delete-account', { password: f.password }).expect(200);
+  await f.call('get', '/snapshot').expect(401);
+  await request(app).post('/api/auth/login').send(f).expect(401);
+  await request(app).get(photo).expect(404);
+  const left = await Promise.all(['shop', 'farm', 'purchase', 'payment', 'history'].map((kind) => db[kind].count({ where: { farmerId: f.id } })));
+  assert.deepEqual(left, [0, 0, 0, 0, 0]);
+
+  const kept = (await other.call('get', '/snapshot').expect(200)).body;
+  assert.deepEqual([kept.shops.length, kept.farms.length, kept.purchases.length, kept.payments.length], [1, 1, 1, 1]);
+  await request(app).get(otherPhoto).expect(200);
+  const again = (await request(app).post('/api/auth/register').send({ ...details(), mobile: f.mobile }).expect(201)).body;
+  assert.deepEqual((await f.as(again.token)('get', '/snapshot').expect(200)).body.purchases, []);
+});
+
 test('admin manages accounts, sees no money, and a reset forces a new password', async () => {
   const f = await farmer();
   await f.bill((await f.shop()).id, 4321);

@@ -19,6 +19,7 @@ export default function Welcome() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const user = useStore((s) => s.user);
+  const accountDeleted = useStore((s) => s.accountDeleted);
   if (user) return null;
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -33,6 +34,7 @@ export default function Welcome() {
         </View>
       </View>
       <View style={{ backgroundColor: C.white, padding: 24, gap: 12, paddingBottom: insets.bottom + 20 }}>
+        {accountDeleted ? <View accessibilityLiveRegion="polite"><T weight="semi">{t('accountDeleted')}</T></View> : null}
         <Choices label={t('language')} value={language} onChange={setLanguage} options={LANGUAGE_OPTIONS} />
         <Button title={t('createAccount')} onPress={() => router.push('/register')} style={{ marginTop: 8 }} />
         <Button kind="outline" title={t('haveAccount')} onPress={() => router.push('/login')} />

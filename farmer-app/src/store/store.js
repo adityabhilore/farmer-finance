@@ -14,7 +14,7 @@ import { dropPhoto, keepPhoto, photoForm } from './files';
 const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], outbox: [], problems: [], lastSync: null };
 
 export const useStore = create(() => ({
-  ready: false, language: 'mr', token: null, user: null, signedOut: false,
+  ready: false, language: 'mr', token: null, user: null, signedOut: false, accountDeleted: false,
   syncing: false, offline: false, newShopId: null, ...EMPTY,
 }));
 const { getState: get, setState: set } = useStore;
@@ -42,7 +42,7 @@ async function openSession({ token, user }) {
   await saveToken(token);
   await local.setKv('user', user);
   await local.setKv('language', user.language);
-  set({ token, user, language: user.language, signedOut: false });
+  set({ token, user, language: user.language, signedOut: false, accountDeleted: false });
   sync(); // not awaited: the farmer can start working while records arrive
 }
 export const login = async (body) => openSession(await request('POST', '/auth/login', { body }));
@@ -50,10 +50,29 @@ export const register = async (body) => openSession(await request('POST', '/auth
 export const changePassword = async (body) =>
   openSession(await request('POST', '/auth/change-password', { token: get().token, body }));
 
-export async function logout() {
+/** Removes the account's records from this phone, with the photos that were still waiting to be sent. */
+export async function logout(changes) {
+  const waiting = get().outbox.map((op) => op.photoUri).filter(Boolean);
   await dropToken();
   await local.wipe();
-  set({ ...EMPTY, token: null, user: null, signedOut: false });
+  set({ ...EMPTY, token: null, user: null, signedOut: false, ...changes });
+  for (const uri of waiting) await dropPhoto(uri).catch(() => {});
+}
+
+let noAnswer = false;
+/** Deletes the account on the server and then on this phone. Needs internet. */
+export async function deleteAccount(password) {
+  try {
+    await request('POST', '/auth/delete-account', { token: get().token, body: { password }, timeout: 60000 });
+  } catch (error) {
+    // The first try can succeed although its answer got lost. The account is then unknown at the second try.
+    if (!(noAnswer && error.status === 401)) {
+      noAnswer = error.status === 0;
+      throw error;
+    }
+  }
+  noAnswer = false;
+  await logout({ accountDeleted: true });
 }
 
 export async function setLanguage(language) {

@@ -8,7 +8,7 @@ import {
 import { db } from '../lib/db.js';
 import { requireUser } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
-import { photoLink, savePhoto } from '../lib/photos.js';
+import { photoLink, removePhoto, savePhoto } from '../lib/photos.js';
 import { farmView, historyView, paymentView, purchaseView, shopView } from '../lib/view.js';
 
 export const recordRoutes = Router();
@@ -339,13 +339,18 @@ recordRoutes.post('/purchases/:id/photo', upload.single('photo'), async (req, re
   if (!req.file) throw new ApiError(400, 'BAD_PHOTO', 'Choose a bill photo or PDF.');
   if (!(await db.purchase.findFirst({ where: { id, farmerId } }))) throw notFound('Bill');
   const photoKey = await savePhoto(req.file.buffer);
-  const purchase = await db.$transaction(async (tx) => {
+  const [purchase, oldKey] = await db.$transaction(async (tx) => {
     const { bill } = await lockBill(tx, id, farmerId);
     await log(tx, farmerId, {
       entity: 'PURCHASE', entityId: id, purchaseId: id, action: bill.photoKey ? 'PHOTO_REPLACED' : 'PHOTO_ADDED',
     });
-    return tx.purchase.update({ where: { id }, data: { photoKey }, include: ITEMS });
+    return [await tx.purchase.update({ where: { id }, data: { photoKey }, include: ITEMS }), bill.photoKey];
+  }).catch(async (error) => {
+    // The bill is gone, for example because the account was deleted during the upload.
+    if (error instanceof ApiError) await removePhoto(photoKey).catch(console.error);
+    throw error;
   });
+  if (oldKey) await removePhoto(oldKey).catch(console.error); // nothing points to the replaced file any more
   res.status(201).json({ purchase: purchaseView(purchase) });
 });
 
