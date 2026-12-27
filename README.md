@@ -68,6 +68,6 @@ Run `npm audit` before each release, and never `npm audit fix --force`: it insta
 
 1. Host PostgreSQL and the API over HTTPS with `NODE_ENV=production`, a new `JWT_SECRET`, and `CORS_ORIGINS` set to the admin site's address. With `NODE_ENV=production` the API expects exactly one proxy in front of it.
 2. Fill in the three `CLOUDINARY_` values. Without them, bill photos and PDFs are saved in `backend/uploads`. Then add a PDF to a bill and open it: some Cloudinary accounts block PDFs until PDF delivery is allowed in the Security settings.
-3. Set `EXPO_PUBLIC_API_URL` for the app and `VITE_API_URL` for the admin site before building them.
+3. Set `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_SUPPORT_PHONE` for the app and `VITE_API_URL` for the admin site before building them.
 4. Set up daily database backups, and delete old ones after a fixed time, because a deleted account is still in them.
 5. Publish a privacy policy, and a web page where a farmer can ask to delete the account. Google Play asks for both.
