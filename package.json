@@ -25,5 +25,10 @@
     "admin": "cd admin && vite",
     "admin:build": "cd admin && vite build",
     "test": "cd shared && node --test && cd ../backend && node test/run.js"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0",
+    "@expo/fingerprint": { "minimatch": "^11.0.28" }
   }
 }

@@ -60,6 +60,10 @@ npm test
 
 This uses the separate database in `TEST_DATABASE_URL` and empties it first. For trying the API by hand, import `backend/Hishob.postman_collection.json` into Postman.
 
+## Package updates
+
+Run `npm audit` before each release, and never `npm audit fix --force`: it installs old versions that break the app. `overrides` in `package.json` moves three packages inside Prisma and Expo to versions without known problems. Remove a line once Prisma or Expo uses that version itself.
+
 ## Before real farmers use it
 
 1. Host PostgreSQL and the API over HTTPS with `NODE_ENV=production`, a new `JWT_SECRET`, and `CORS_ORIGINS` set to the admin site's address. With `NODE_ENV=production` the API expects exactly one proxy in front of it.
