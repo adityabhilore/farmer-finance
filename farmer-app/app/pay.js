@@ -7,6 +7,7 @@ import { formatRupees, METHODS, todayIST, toPaise } from '@hishob/shared';
 import { addPayment, useLedger } from '../src/store/store';
 import { useI18n } from '../src/i18n';
 import { C } from '../src/theme';
+import { Cleared } from '../src/ui/Cleared';
 import { CropMeter, useRipening } from '../src/ui/crops';
 import { FarmScene } from '../src/ui/scene';
 import { BillSlip, Button, Choices, DateField, Field, Page, T, useTheme } from '../src/ui/kit';
@@ -27,9 +28,7 @@ function Saved({ amountPaise, before, shop }) {
       </View>
       <View style={{ backgroundColor: C.white, padding: 24, paddingBottom: insets.bottom + 24, gap: 8 }} accessibilityLiveRegion="polite">
         <T display size={28}>{t('paymentSaved', { amount: formatRupees(amountPaise) })}</T>
-        <T size={18} weight="semi" color={shop.remainingPaise ? C.ink : C.paid}>
-          {shop.remainingPaise ? t('shopLeft', { shop: shop.name, amount: formatRupees(shop.remainingPaise) }) : t('shopCleared', { shop: shop.name })}
-        </T>
+        <T size={18} weight="semi">{t('shopLeft', { shop: shop.name, amount: formatRupees(shop.remainingPaise) })}</T>
         <Button title={t('done')} onPress={() => router.back()} style={{ marginTop: 10 }} />
       </View>
     </View>
@@ -39,7 +38,7 @@ function Saved({ amountPaise, before, shop }) {
 export default function Pay() {
   const { t } = useI18n();
   const { bill: id } = useLocalSearchParams();
-  const { bills, shopList } = useLedger();
+  const { bills, shopList, totals } = useLedger();
   const bill = bills.find((b) => b.id === id);
   const shop = shopList.find((s) => s.id === bill?.shopId);
   const [amount, setAmount] = useState('');
@@ -50,7 +49,11 @@ export default function Pay() {
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  if (saved && shop) return <Saved {...saved} shop={shop} />;
+  if (saved && shop) {
+    return shop.remainingPaise
+      ? <Saved {...saved} shop={shop} />
+      : <Cleared {...saved} shop={shop} all={!totals.remainingPaise} many={totals.shopCount > 1} />;
+  }
   if (!id) {
     const open = bills.filter((b) => b.remainingPaise > 0);
     return (

@@ -172,6 +172,8 @@ const S = {
   paymentSaved: ['{amount} payment saved', '{amount} दिल्याची नोंद झाली', '{amount} का भुगतान दर्ज हुआ'],
   shopLeft: ['Still to pay {shop}: {amount}', '{shop} यांचे बाकी: {amount}', '{shop} का बाकी: {amount}'],
   shopCleared: ['{shop} is fully paid', '{shop} यांचे सर्व पैसे दिले', '{shop} का पूरा भुगतान हो गया'],
+  paidInAll: ['{amount} paid to them in all', 'त्यांना एकूण {amount} दिले', 'उन्हें कुल {amount} दिए'],
+  allShopsClear: ['Nothing left to pay at any shop', 'आता कोणत्याही दुकानाचे काही बाकी नाही', 'अब किसी भी दुकान का कुछ बाकी नहीं'],
   done: ['Done', 'झाले', 'हो गया'],
 
   // Shops
