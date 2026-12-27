@@ -1,6 +1,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { MAX_BILL_FILE_BYTES } from '@hishob/shared';
 import { app } from '../src/app.js';
 import { db } from '../src/lib/db.js';
 import { hashPassword } from '../src/routes/auth.js';
@@ -42,7 +43,7 @@ test('one farmer can never read or change another farmer’s records', async () 
   assert.deepEqual([snap.shops, snap.purchases, snap.payments, snap.history], [[], [], [], []]);
 });
 
-test('bill photos: real images only, private short-lived link', async () => {
+test('bill photos and PDFs: real files only, private short-lived link', async () => {
   const f = await farmer();
   const bill = await f.bill((await f.shop()).id, 100);
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
@@ -55,6 +56,14 @@ test('bill photos: real images only, private short-lived link', async () => {
   const path = new URL(url).pathname;
   assert.equal((await request(app).get(path).expect(200)).headers['content-type'], 'image/png');
   await request(app).get(`${path}x`).expect(404);
+
+  const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+  assert.equal((await send(pdf).expect(201)).body.purchase.isPdf, true);
+  const opened = (await f.call('get', `/purchases/${bill.id}/photo`).expect(200)).body;
+  assert.equal(opened.isPdf, true);
+  assert.equal((await request(app).get(new URL(opened.url).pathname).expect(200)).headers['content-type'], 'application/pdf');
+  const tooBig = await send(Buffer.concat([pdf, Buffer.alloc(MAX_BILL_FILE_BYTES)])).expect(400);
+  assert.equal(tooBig.body.error.code, 'BAD_PHOTO');
 });
 
 test('admin manages accounts, sees no money, and a reset forces a new password', async () => {

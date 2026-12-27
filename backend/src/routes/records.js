@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import {
-  billFarmsSchema, correctionSchema, dashboard, farmReport, farmSchema, lineAmount, MAX_PAISE, monthlyReport,
+  billFarmsSchema, correctionSchema, dashboard, farmReport, farmSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, monthlyReport,
   paymentSchema, purchaseSchema, shopSchema, shopSummaries, splitIsRight, todayIST, voidSchema, withBalances, yearlyReport,
 } from '@hishob/shared';
 import { db } from '../lib/db.js';
@@ -16,7 +16,7 @@ recordRoutes.use(requireUser('FARMER'));
 
 const ITEMS = { items: { include: { shares: true } } };
 const day = (text) => new Date(`${text}T00:00:00.000Z`);
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BILL_FILE_BYTES, files: 1 } });
 
 /** A phone may send the same entry twice after a bad connection. The second one returns the first. */
 async function alreadySaved(model, id, farmerId, include) {
@@ -336,7 +336,7 @@ recordRoutes.post('/purchases/:id/void', async (req, res) => {
 recordRoutes.post('/purchases/:id/photo', upload.single('photo'), async (req, res) => {
   const id = idParam(req, 'Bill');
   const farmerId = req.user.id;
-  if (!req.file) throw new ApiError(400, 'BAD_PHOTO', 'Choose a bill photo.');
+  if (!req.file) throw new ApiError(400, 'BAD_PHOTO', 'Choose a bill photo or PDF.');
   if (!(await db.purchase.findFirst({ where: { id, farmerId } }))) throw notFound('Bill');
   const photoKey = await savePhoto(req.file.buffer);
   const purchase = await db.$transaction(async (tx) => {
