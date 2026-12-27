@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Hishob",
+    "slug": "hishob",
+    "scheme": "hishob",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.hishob.farmer" },
+    "android": {
+      "package": "com.hishob.farmer",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundImage": "./assets/adaptive-background.png", "backgroundColor": "#1746B8" }
+    },
+    "web": { "output": "single", "bundler": "metro", "favicon": "./assets/icon.png" },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-font",
+      ["expo-splash-screen", { "backgroundColor": "#1746B8", "image": "./assets/adaptive-icon.png", "imageWidth": 220 }],
+      ["expo-image-picker", {
+        "photosPermission": "Hishob uses your photos so you can attach a picture of a shop bill.",
+        "cameraPermission": "Hishob uses the camera so you can take a picture of a shop bill.",
+        "microphonePermission": false
+      }]
+    ]
+  }
+}

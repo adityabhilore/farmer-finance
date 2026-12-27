@@ -1,0 +1,67 @@
+# Hishob (हिशोब)
+
+Hishob lets a farmer keep their own record of what they bought from each agri shop, what they paid, and what is left. Shops do not need an account.
+
+| Folder | What it is |
+|---|---|
+| `farmer-app` | Phone app: React Native, Expo, SQLite. Marathi, Hindi and English |
+| `admin` | Admin website: React, Tailwind CSS |
+| `backend` | REST API: Express, Prisma, PostgreSQL, JWT, Zod |
+| `shared` | Balance and report calculations and input rules, used by the app and the API |
+
+## Run it on this computer
+
+You need Node 22.13 or newer and PostgreSQL installed.
+
+First time only:
+
+```
+npm install
+npm run db:start
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run db:demo
+```
+
+`db:start` creates a separate database in `.pgdata` on port 5544 and writes `backend/.env` with new passwords. It does not touch any other PostgreSQL on the computer. To use your own server, copy `backend/.env.example` to `backend/.env`, fill it in, and skip `db:start`.
+
+Every time, in separate terminals:
+
+```
+npm run db:start
+npm run api          http://localhost:4000/api
+npm run app          scan the QR code with Expo Go, or press w for the browser
+npm run admin        http://localhost:5173
+```
+
+| Sign in | Mobile | Password |
+|---|---|---|
+| Demo farmer | 9876543210 | demo1234 |
+| Admin | `ADMIN_MOBILE` in `backend/.env` | `ADMIN_PASSWORD` in `backend/.env` |
+
+To open the app on a phone, connect it to the same Wi-Fi and allow Node.js through Windows Firewall for ports 8081 and 4000.
+
+## How it works
+
+- **Money** is stored as whole paise, so rounding never changes a balance.
+- **Bought and paid stay separate.** Reports show both and never add them together.
+- **Cost per farm.** A farmer can add farms (grapes, onion, any crop) and say which farm each product was for, divide it between farms by quantity, or mark it for all farms. This only splits what products cost. What is still owed is always kept per shop.
+- **Nothing is deleted.** Corrections and cancellations need a reason and stay in the bill's history. The first bill total is always kept.
+- **Offline first.** Entries are saved on the phone, then sent in order when there is internet. Every entry has its own id, so sending it twice saves it once.
+- **Privacy.** The API only returns a farmer's records to that farmer. Admins see account details and counts, never shops, bills or amounts.
+
+## Tests
+
+```
+npm test
+```
+
+This uses the separate database in `TEST_DATABASE_URL` and empties it first. For trying the API by hand, import `backend/Hishob.postman_collection.json` into Postman.
+
+## Before real farmers use it
+
+1. Host PostgreSQL and the API over HTTPS with `NODE_ENV=production`, a new `JWT_SECRET`, and `CORS_ORIGINS` set to the admin site's address. With `NODE_ENV=production` the API expects exactly one proxy in front of it.
+2. Fill in the three `CLOUDINARY_` values. Without them, bill photos are saved in `backend/uploads`.
+3. Set `EXPO_PUBLIC_API_URL` for the app and `VITE_API_URL` for the admin site before building them.
+4. Set up daily database backups.

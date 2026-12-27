@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+@import '@fontsource/mukta/400.css';
+@import '@fontsource/mukta/600.css';
+@import '@fontsource/mukta/800.css';
+@import '@fontsource/yatra-one/400.css';
+
+@theme {
+  --font-sans: 'Mukta', sans-serif;
+  --font-sign: 'Yatra One', 'Mukta', serif;
+  --color-ink: #15301e;
+  --color-soft: #46594b;
+  --color-leaf: #eef4e4;
+  --color-line: #b9c7b6;
+  --color-soil: #4a2c20;
+  --color-vine: #5a2472;
+  --color-due: #a63208;
+  --color-paid: #1f6b34;
+}
+
+@layer base {
+  body { @apply bg-leaf font-sans text-ink antialiased; }
+  h1, h2 { @apply font-sign text-balance; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-vine); outline-offset: 2px; }
+}
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-vine bg-white px-4 font-semibold text-vine transition-colors hover:bg-vine hover:text-white disabled:pointer-events-none disabled:opacity-40; }
+  .btn-main { @apply bg-vine text-white hover:bg-ink hover:border-ink; }
+  .btn-due { @apply border-due text-due hover:bg-due; }
+  .field { @apply min-h-11 w-full rounded-lg border-[1.5px] border-line bg-white px-3 text-base; }
+}

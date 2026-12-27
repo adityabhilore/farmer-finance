@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { formatRupees } from '@hishob/shared';
+import { useI18n } from '../i18n';
+import { C } from '../theme';
+import { Dot, Icon } from './icons';
+import { Button, Heading, Money, styles, T, useTheme } from './kit';
+
+/** Twelve months side by side. series: [{ key, label, color }]. Tapping a month shows its amounts. */
+export function YearChart({ months, series }) {
+  const { t, monthShort, monthLong } = useI18n();
+  const [selected, setSelected] = useState(null);
+  const top = Math.max(1, ...months.flatMap((m) => series.map((s) => m[s.key])));
+  const height = 150;
+  const chosen = selected && months[selected - 1];
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
+        {series.map((s) => (
+          <View key={s.key} style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
+            {series.length > 1 ? <Dot color={s.color} /> : null}
+            {series.length > 1 || chosen ? <T size={15}>{s.label}</T> : null}
+            {chosen ? <Money paise={chosen[s.key]} size={16} /> : null}
+          </View>
+        ))}
+      </View>
+      <T size={14} color={C.soft}>{chosen ? monthLong(selected) : t('tapMonth')}</T>
+      <View style={{ flexDirection: 'row' }}>
+        {months.map((m) => (
+          <Pressable
+            key={m.month}
+            accessibilityRole="button"
+            accessibilityLabel={[monthLong(m.month), ...series.map((s) => `${s.label} ${formatRupees(m[s.key])}`)].join(', ')}
+            onPress={() => setSelected(selected === m.month ? null : m.month)}
+            onHoverIn={() => setSelected(m.month)}
+            style={{ flex: 1, alignItems: 'center', backgroundColor: selected === m.month ? C.white : 'transparent', borderRadius: 6, paddingTop: 6 }}
+          >
+            <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2, alignSelf: 'stretch', paddingHorizontal: 2, borderBottomWidth: 1.5, borderBottomColor: C.soft }}>
+              {series.map((s) => (
+                <View key={s.key} style={{ flex: 1, maxWidth: series.length > 1 ? 12 : 18, height: m[s.key] ? Math.max(3, (m[s.key] / top) * height) : 0, backgroundColor: s.color, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />
+              ))}
+            </View>
+            <T size={11} color={C.soft} numberOfLines={1} style={{ marginTop: 3 }}>{monthShort(m.month)}</T>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Amounts from largest to smallest, each with a bar. Rows open something when onPress is given. */
+export function SpendList({ title, rows, total, name = (r) => r.label, icon, onPress }) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const [all, setAll] = useState(false);
+  return (
+    <View style={{ gap: 12 }}>
+      <Heading>{title}</Heading>
+      {(all ? rows : rows.slice(0, 5)).map((r) => (
+        <Pressable key={r.key} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} onPress={() => onPress(r)} style={{ gap: 5 }}>
+          <View style={styles.between}>
+            {icon ? <Icon name={r.key} size={24} tint={theme.unripe[0]} /> : null}
+            <T style={{ flex: 1 }} numberOfLines={2}>{name(r)}</T>
+            <Money paise={r.amountPaise} />
+            {onPress ? <Icon name="next" size={16} color={C.soft} /> : null}
+          </View>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.chartBought, width: `${Math.max(1, (r.amountPaise / total) * 100)}%` }} />
+        </Pressable>
+      ))}
+      {rows.length > 5 && !all ? <Button kind="quiet" title={t('showAll')} onPress={() => setAll(true)} /> : null}
+    </View>
+  );
+}

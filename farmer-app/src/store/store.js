@@ -1,0 +1,312 @@
+import { AppState } from 'react-native';
+import { create } from 'zustand';
+import * as Crypto from 'expo-crypto';
+import * as Network from 'expo-network';
+import {
+  billFarmsSchema, check, correctionSchema, dashboard, farmSchema, lineAmount, MAX_PAISE, paymentSchema,
+  purchaseSchema, shopSchema, shopSummaries, voidSchema, withBalances,
+} from '@hishob/shared';
+import * as local from './db';
+import { request, RequestError } from './api';
+import { dropToken, readToken, saveToken } from './token';
+import { dropPhoto, keepPhoto, photoForm } from './files';
+
+const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], outbox: [], problems: [], lastSync: null };
+
+export const useStore = create(() => ({
+  ready: false, language: 'mr', token: null, user: null, signedOut: false,
+  syncing: false, offline: false, newShopId: null, ...EMPTY,
+}));
+const { getState: get, setState: set } = useStore;
+
+export async function start() {
+  const [{ kv, ...data }, token] = await Promise.all([local.loadAll(), readToken()]);
+  set({
+    ...data, token, user: kv.user ?? null, language: kv.language ?? 'mr',
+    problems: kv.problems ?? [], lastSync: kv.lastSync ?? null, ready: true,
+  });
+  AppState.addEventListener('change', (state) => state === 'active' && sync());
+  Network.addNetworkStateListener(({ isConnected }) => isConnected && sync());
+  setInterval(() => get().outbox.length && !get().signedOut && sync(), 60000);
+  sync();
+}
+
+// ---- Account
+
+async function openSession({ token, user }) {
+  // Another farmer's records must never show up on a shared phone.
+  if (get().user && get().user.id !== user.id) {
+    await local.wipe();
+    set(EMPTY);
+  }
+  await saveToken(token);
+  await local.setKv('user', user);
+  await local.setKv('language', user.language);
+  set({ token, user, language: user.language, signedOut: false });
+  sync(); // not awaited: the farmer can start working while records arrive
+}
+export const login = async (body) => openSession(await request('POST', '/auth/login', { body }));
+export const register = async (body) => openSession(await request('POST', '/auth/register', { body }));
+export const changePassword = async (body) =>
+  openSession(await request('POST', '/auth/change-password', { token: get().token, body }));
+
+export async function logout() {
+  await dropToken();
+  await local.wipe();
+  set({ ...EMPTY, token: null, user: null, signedOut: false });
+}
+
+export async function setLanguage(language) {
+  set({ language });
+  await local.setKv('language', language);
+  if (get().user) await updateProfile({ language });
+}
+export async function updateProfile(changes) {
+  const user = { ...get().user, ...changes };
+  set({ user });
+  const op = await local.saveChange({}, { method: 'PATCH', path: '/auth/me', body: changes, label: 'profile' });
+  await local.setKv('user', user);
+  set((s) => ({ outbox: [...s.outbox, op] }));
+  sync();
+}
+
+// ---- Entries. Each is saved on the phone first and then sent.
+// They return { errors } with the same keys the server would use, or { id }.
+
+async function commit(changes, operation) {
+  const op = await local.saveChange(changes, operation);
+  set((s) => {
+    const next = { outbox: [...s.outbox, op] };
+    for (const [kind, rows] of Object.entries(changes)) {
+      const ids = new Set(rows.map((r) => r.id));
+      next[kind] = [...s[kind].filter((r) => !ids.has(r.id)), ...rows];
+    }
+    return next;
+  });
+  sync();
+}
+const now = () => new Date().toISOString();
+const event = (fields) => ({ id: Crypto.randomUUID(), createdAt: now(), reason: null, before: null, after: null, ...fields });
+const findBill = (id) => withBalances(get().purchases, get().payments).find((b) => b.id === id);
+
+export async function saveShop(input, id) {
+  const { data, errors } = check(shopSchema, { ...input, id: id ?? Crypto.randomUUID() });
+  if (errors) return { errors };
+  const old = get().shops.find((s) => s.id === id);
+  const row = { archivedAt: null, createdAt: now(), ...old, ...data };
+  await commit(
+    { shops: [row] },
+    old
+      ? { method: 'PUT', path: `/shops/${id}`, body: data, label: 'shop', name: data.name }
+      : { method: 'POST', path: '/shops', body: data, label: 'shop', name: data.name },
+  );
+  return { id: row.id };
+}
+export async function setShopHidden(shop, hidden) {
+  const row = { ...get().shops.find((s) => s.id === shop.id), archivedAt: hidden ? now() : null };
+  await commit({ shops: [row] }, { method: 'POST', path: `/shops/${shop.id}/${hidden ? 'archive' : 'restore'}`, label: 'shop', name: shop.name });
+}
+
+export async function saveFarm(input, id) {
+  const { data, errors } = check(farmSchema, { ...input, id: id ?? Crypto.randomUUID() });
+  if (errors) return { errors };
+  const old = get().farms.find((f) => f.id === id);
+  await commit(
+    { farms: [{ archivedAt: null, createdAt: now(), ...old, ...data }] },
+    { method: old ? 'PUT' : 'POST', path: old ? `/farms/${id}` : '/farms', body: data, label: 'farm', name: data.name },
+  );
+  return { id: data.id };
+}
+export async function setFarmHidden(farm, hidden) {
+  const row = { ...get().farms.find((f) => f.id === farm.id), archivedAt: hidden ? now() : null };
+  await commit({ farms: [row] }, { method: 'POST', path: `/farms/${farm.id}/${hidden ? 'archive' : 'restore'}`, label: 'farm', name: farm.name });
+}
+
+/** choices: [{ shares, isShared }], one per product. Amounts do not change. */
+export async function setBillFarms(id, choices) {
+  const { data, errors } = check(billFarmsSchema, { operationId: Crypto.randomUUID(), items: choices });
+  if (errors) return { errors };
+  const bill = get().purchases.find((p) => p.id === id);
+  const row = { ...bill, items: bill.items.map((item, i) => ({ ...item, ...data.items[i] })) };
+  const entry = { ...event({ entity: 'PURCHASE', entityId: id, purchaseId: id, action: 'FARMS_CHANGED' }), id: data.operationId };
+  await commit(
+    { purchases: [row], history: [entry] },
+    { method: 'PUT', path: `/purchases/${id}/farms`, body: data, label: 'bill', name: shopName(bill.shopId), amountPaise: bill.totalPaise },
+  );
+  return { id };
+}
+
+function priced(items) {
+  const rows = items.map((i) => ({ ...i, amountPaise: lineAmount(i.quantity, i.pricePaise) }));
+  const totalPaise = rows.reduce((t, r) => t + r.amountPaise, 0);
+  return { rows, totalPaise, error: totalPaise <= 0 ? 'badAmount' : totalPaise > MAX_PAISE ? 'amountTooBig' : null };
+}
+const shopName = (id) => get().shops.find((s) => s.id === id)?.name ?? '';
+
+export async function addBill(input) {
+  const draft = { ...input, id: Crypto.randomUUID(), payment: input.payment && { ...input.payment, id: Crypto.randomUUID() } };
+  const { data, errors } = check(purchaseSchema, draft);
+  if (errors) return { errors };
+  const { payment, items, ...bill } = data;
+  const { rows, totalPaise, error } = priced(items);
+  if (error) return { errors: { items: error } };
+  if (payment && payment.amountPaise > totalPaise) return { errors: { 'payment.amountPaise': 'moreThanDue' } };
+  const row = { ...bill, items: rows, totalPaise, originalTotalPaise: totalPaise, hasPhoto: false, voidedAt: null, createdAt: now() };
+  const history = [event({ entity: 'PURCHASE', entityId: row.id, purchaseId: row.id, action: 'CREATED', after: { totalPaise } })];
+  const payments = [];
+  if (payment) {
+    payments.push({ ...payment, purchaseId: row.id, voidedAt: null, createdAt: now() });
+    history.push(event({ entity: 'PAYMENT', entityId: payment.id, purchaseId: row.id, action: 'CREATED', after: payment }));
+  }
+  await commit(
+    { purchases: [row], payments, history },
+    { method: 'POST', path: '/purchases', body: data, label: 'bill', name: shopName(row.shopId), amountPaise: totalPaise },
+  );
+  return { id: row.id };
+}
+
+export async function correctBill(id, input) {
+  const { data, errors } = check(correctionSchema, { ...input, operationId: Crypto.randomUUID() });
+  if (errors) return { errors };
+  const { operationId, reason, items, ...bill } = data;
+  const { rows, totalPaise, error } = priced(items);
+  const old = findBill(id);
+  if (error) return { errors: { items: error } };
+  if (totalPaise < old.paidPaise) return { errors: { items: 'belowPaid' } };
+  if (old.payments.some((p) => p.paidOn < bill.purchaseDate)) return { errors: { purchaseDate: 'afterPayment' } };
+  const before = get().purchases.find((p) => p.id === id);
+  const after = { ...before, ...bill, items: rows, totalPaise };
+  const entry = { ...event({ entity: 'PURCHASE', entityId: id, purchaseId: id, action: 'CORRECTED', reason, before, after }), id: operationId };
+  await commit(
+    { purchases: [after], history: [entry] },
+    { method: 'PUT', path: `/purchases/${id}`, body: data, label: 'bill', name: shopName(bill.shopId), amountPaise: totalPaise },
+  );
+  return { id };
+}
+
+export async function addPayment(input) {
+  const { data, errors } = check(paymentSchema, { ...input, id: Crypto.randomUUID() });
+  if (errors) return { errors };
+  const bill = findBill(data.purchaseId);
+  if (!bill) return { errors: { amountPaise: 'billCancelled' } };
+  if (data.amountPaise > bill.remainingPaise) return { errors: { amountPaise: 'moreThanDue' } };
+  if (data.paidOn < bill.purchaseDate) return { errors: { paidOn: 'beforeBill' } };
+  await commit(
+    {
+      payments: [{ ...data, voidedAt: null, createdAt: now() }],
+      history: [event({ entity: 'PAYMENT', entityId: data.id, purchaseId: bill.id, action: 'CREATED', after: data })],
+    },
+    { method: 'POST', path: '/payments', body: data, label: 'payment', name: shopName(bill.shopId), amountPaise: data.amountPaise },
+  );
+  return { id: data.id };
+}
+
+/** kind is 'purchases' or 'payments'. The entry stays visible in the history. */
+export async function cancelEntry(kind, id, reason) {
+  const { data, errors } = check(voidSchema, { reason, operationId: Crypto.randomUUID() });
+  if (errors) return { errors };
+  if (kind === 'purchases' && findBill(id)?.paidPaise > 0) return { errors: { reason: 'cancelPaymentsFirst' } };
+  const row = get()[kind].find((r) => r.id === id);
+  const purchaseId = kind === 'purchases' ? id : row.purchaseId;
+  const before = kind === 'purchases' ? { totalPaise: row.totalPaise } : { amountPaise: row.amountPaise };
+  const entry = event({ entity: kind === 'purchases' ? 'PURCHASE' : 'PAYMENT', entityId: id, purchaseId, action: 'CANCELLED', reason: data.reason, before });
+  await commit(
+    { [kind]: [{ ...row, voidedAt: now(), voidReason: data.reason }], history: [{ ...entry, id: data.operationId }] },
+    { method: 'POST', path: `/${kind}/${id}/void`, body: data, label: kind === 'purchases' ? 'bill' : 'payment', name: '', amountPaise: row.totalPaise ?? row.amountPaise },
+  );
+  return { id };
+}
+
+export async function addPhoto(billId, asset) {
+  const uri = await keepPhoto(asset, billId);
+  const bill = get().purchases.find((p) => p.id === billId);
+  await commit(
+    { purchases: [{ ...bill, hasPhoto: true, localPhoto: uri }] },
+    { method: 'POST', path: `/purchases/${billId}/photo`, photoUri: uri, label: 'photo', name: shopName(bill.shopId) },
+  );
+}
+export async function photoSource(bill) {
+  if (bill.localPhoto) return { url: bill.localPhoto, isPdf: false };
+  return request('GET', `/purchases/${bill.id}/photo`, { token: get().token });
+}
+
+// ---- Sending to the server
+
+const shouldRetry = ({ status }) => status === 0 || status === 408 || status === 429 || status >= 500;
+let running = null;
+
+/** Sends waiting entries in the order they were made, then refreshes the phone's copy. */
+export function sync() {
+  if (!get().ready || !get().token || get().user?.mustChangePassword) return Promise.resolve();
+  running ??= runSync().finally(() => {
+    running = null;
+    set({ syncing: false });
+    const { outbox, offline, signedOut } = get();
+    if (outbox.length && !offline && !signedOut) sync(); // added in the last moments of this run
+  });
+  return running;
+}
+
+async function runSync() {
+  set({ syncing: true });
+  const { token } = get();
+  try {
+    for (;;) {
+      while (get().outbox.length) {
+        const op = get().outbox[0];
+        try {
+          const form = op.photoUri ? await photoForm(op.photoUri) : undefined;
+          await request(op.method, op.path, { token, body: op.body, form, timeout: form ? 90000 : 20000 });
+        } catch (error) {
+          const refused = error instanceof RequestError && !shouldRetry(error) && error.status !== 401 && error.code !== 'PASSWORD_CHANGE_REQUIRED';
+          if (!refused) throw error;
+          const problems = [...get().problems, { id: Crypto.randomUUID(), code: error.code, label: op.label, name: op.name, amountPaise: op.amountPaise }];
+          await local.setKv('problems', problems);
+          set({ problems });
+        }
+        await local.removeFromOutbox(op.seq);
+        set((s) => ({ outbox: s.outbox.filter((o) => o.seq !== op.seq) }));
+        if (op.photoUri) await dropPhoto(op.photoUri).catch(() => {});
+      }
+      const snapshot = await request('GET', '/snapshot', { token });
+      if (get().token !== token) return;
+      if (get().outbox.length) continue; // something was added meanwhile: send it first
+      const { shops, farms, purchases, payments, history, takenAt } = snapshot;
+      set({ shops, farms, purchases, payments, history, lastSync: takenAt, offline: false });
+      await local.replaceRecords(snapshot);
+      // An entry saved while the copy was being replaced must not be lost from the phone.
+      if (get().outbox.length) continue;
+      await local.setKv('lastSync', takenAt);
+      return;
+    }
+  } catch (error) {
+    if (error.status === 401) set({ signedOut: true });
+    else if (error.code === 'PASSWORD_CHANGE_REQUIRED') set((s) => ({ user: { ...s.user, mustChangePassword: true } }));
+    else set({ offline: true });
+  }
+}
+export async function clearProblems() {
+  set({ problems: [] });
+  await local.setKv('problems', []);
+}
+
+// ---- Balances, worked out once per change
+
+let cached = {};
+export function useLedger() {
+  const farms = useStore((s) => s.farms);
+  const shops = useStore((s) => s.shops);
+  const purchases = useStore((s) => s.purchases);
+  const payments = useStore((s) => s.payments);
+  if (cached.shops !== shops || cached.purchases !== purchases || cached.payments !== payments) {
+    const newest = (a, b) => b.purchaseDate.localeCompare(a.purchaseDate) || b.createdAt.localeCompare(a.createdAt);
+    cached = {
+      shops, purchases, payments,
+      bills: withBalances(purchases, payments).sort(newest),
+      totals: dashboard(shops, purchases, payments),
+      shopList: shopSummaries(shops, purchases, payments),
+      shopName: (id) => shops.find((s) => s.id === id)?.name ?? '',
+    };
+  }
+  return { ...cached, farms };
+}

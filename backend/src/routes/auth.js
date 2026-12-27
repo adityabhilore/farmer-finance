@@ -1,0 +1,77 @@
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { changePasswordSchema, loginSchema, profileSchema, registerSchema } from '@hishob/shared';
+import { db } from '../lib/db.js';
+import { config } from '../config.js';
+import { requireUser, signToken } from '../lib/auth.js';
+import { ApiError, parse } from '../lib/errors.js';
+import { userView } from '../lib/view.js';
+
+const ROUNDS = config.isTest ? 4 : 11;
+export const hashPassword = (password) => bcrypt.hash(password, ROUNDS);
+// Compared against when the mobile number is unknown, so both cases take the same time.
+const decoyHash = hashPassword('no-such-farmer');
+
+const limiter = (limit, keyGenerator) =>
+  rateLimit({
+    windowMs: 15 * 60_000,
+    limit,
+    keyGenerator,
+    skip: () => config.isTest,
+    handler: (_req, _res, next) =>
+      next(new ApiError(429, 'TOO_MANY_TRIES', 'Too many tries. Wait 15 minutes and try again.')),
+  });
+const byIp = (req) => ipKeyGenerator(req.ip);
+const byMobile = (req) => `${byIp(req)}|${String(req.body?.mobile ?? '').replace(/\D/g, '').slice(-10)}`;
+
+const session = (user) => ({ token: signToken(user), user: userView(user) });
+
+export async function signIn(role, body) {
+  const { mobile, password } = parse(loginSchema, body);
+  const user = await db.user.findUnique({ where: { mobile } });
+  const matches = await bcrypt.compare(password, user?.passwordHash ?? (await decoyHash));
+  if (!user || !matches || user.role !== role) {
+    throw new ApiError(401, 'WRONG_LOGIN', 'The mobile number or password is wrong.');
+  }
+  if (!user.isActive) throw new ApiError(403, 'ACCOUNT_PAUSED', 'This account is paused. Contact support.');
+  return session(user);
+}
+export const loginLimits = [limiter(60, byIp), limiter(10, byMobile)];
+
+export const authRoutes = Router();
+
+authRoutes.post('/register', limiter(20, byIp), async (req, res) => {
+  const { password, ...details } = parse(registerSchema, req.body);
+  if (await db.user.findUnique({ where: { mobile: details.mobile } })) {
+    throw new ApiError(409, 'MOBILE_TAKEN', 'This mobile number already has an account.', { mobile: 'mobileTaken' });
+  }
+  const user = await db.user.create({ data: { ...details, passwordHash: await hashPassword(password) } });
+  res.status(201).json(session(user));
+});
+
+authRoutes.post('/login', ...loginLimits, async (req, res) => res.json(await signIn('FARMER', req.body)));
+
+const anyState = requireUser(null, { allowPasswordChange: true });
+authRoutes.get('/me', anyState, (req, res) => res.json({ user: userView(req.user) }));
+
+authRoutes.patch('/me', requireUser('FARMER'), async (req, res) => {
+  const user = await db.user.update({ where: { id: req.user.id }, data: parse(profileSchema, req.body) });
+  res.json({ user: userView(user) });
+});
+
+authRoutes.post('/change-password', anyState, async (req, res) => {
+  const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
+  if (!(await bcrypt.compare(currentPassword, req.user.passwordHash))) {
+    throw new ApiError(400, 'WRONG_PASSWORD', 'The current password is wrong.', { currentPassword: 'wrongPassword' });
+  }
+  const user = await db.user.update({
+    where: { id: req.user.id },
+    data: {
+      passwordHash: await hashPassword(newPassword),
+      mustChangePassword: false,
+      tokenVersion: { increment: 1 },
+    },
+  });
+  res.json(session(user));
+});

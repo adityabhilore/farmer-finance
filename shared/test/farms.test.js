@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  billsWithoutFarm, check, farmReport, farmSchema, itemSchema, NO_FARM, SHARED, splitAmount, yearlyReport,
+} from '../src/index.js';
+
+const GRAPE = '00000000-0000-4000-8000-000000000001';
+const ONION = '00000000-0000-4000-8000-000000000002';
+const farms = [{ id: GRAPE, name: 'Grapes', crop: 'grape', areaAcres: 2 }, { id: ONION, name: 'Onion', crop: 'onion', areaAcres: null }];
+const item = (productName, rupees, quantity, extra) => ({ productName, category: 'FERTILIZER', unit: 'BAG', quantity, amountPaise: rupees * 100, ...extra });
+const bills = [
+  { id: 'b1', shopId: 's', purchaseDate: '2026-06-10', totalPaise: 460000, items: [
+    item('Urea', 1600, 6, { shares: [{ farmId: ONION, quantity: 2 }, { farmId: GRAPE, quantity: 4 }] }),
+    item('Seed', 3000, 1, { shares: [{ farmId: ONION, quantity: 1 }] }),
+  ] },
+  { id: 'b2', shopId: 's', purchaseDate: '2025-01-05', totalPaise: 90000, items: [item('Pipe', 500, 1, { isShared: true }), item('Old', 400, 1)] },
+  { id: 'b3', shopId: 's', purchaseDate: '2026-07-01', totalPaise: 100, voidedAt: 'x', items: [item('Urea', 1, 1, { shares: [{ farmId: GRAPE, quantity: 1 }] })] },
+];
+
+test('a shared product is divided by quantity and never gains or loses a paisa', () => {
+  assert.deepEqual(splitAmount(bills[0].items[0]).map((s) => [s.key, s.amountPaise]), [[GRAPE, 106667], [ONION, 53333]]);
+  for (let paise = 1; paise < 400; paise++) {
+    const parts = splitAmount({ amountPaise: paise, quantity: 1, shares: [{ farmId: 'a', quantity: 0.333 }, { farmId: 'b', quantity: 0.333 }, { farmId: 'c', quantity: 0.334 }] });
+    assert.equal(parts.reduce((t, p) => t + p.amountPaise, 0), paise);
+    assert.ok(parts.every((p) => p.amountPaise >= 0));
+  }
+});
+
+test('farm report: spending, cost per acre, and cancelled bills left out', () => {
+  const grape = farmReport(farms[0], '', bills);
+  assert.equal(grape.spentPaise, 106667);
+  assert.equal(grape.perAcrePaise, 53334);
+  assert.equal(grape.months[5].spentPaise, 106667);
+  assert.deepEqual(grape.entries.map((e) => [e.productName, e.quantity]), [['Urea', 4]]);
+  assert.equal(farmReport(farms[1], '2026-06', bills).spentPaise, 353333);
+  assert.equal(farmReport(farms[1], '2026', bills).perAcrePaise, null);
+  assert.equal(farmReport(farms[1], '2025', bills).spentPaise, 0);
+});
+
+test('farms, shared and not chosen add up to everything bought', () => {
+  const y26 = yearlyReport(2026, [], bills, [], farms);
+  assert.deepEqual(y26.byFarm.map((f) => [f.label, f.amountPaise]), [['Onion', 353333], ['Grapes', 106667]]);
+  assert.equal(y26.byFarm.reduce((t, f) => t + f.amountPaise, 0), y26.purchasedPaise);
+  assert.deepEqual(yearlyReport(2025, [], bills, [], farms).byFarm.map((f) => f.key), [SHARED, NO_FARM]);
+  assert.deepEqual(billsWithoutFarm(bills).map((b) => b.id), ['b2']);
+});
+
+test('input rules for farms and splits', () => {
+  const base = { productName: 'Urea', category: 'FERTILIZER', quantity: 6, unit: 'BAG', pricePaise: 100 };
+  const share = (farmId, quantity) => ({ farmId, quantity });
+  const errorOf = (extra) => check(itemSchema, { ...base, ...extra }).errors?.shares;
+  assert.equal(errorOf({}), undefined);
+  assert.equal(errorOf({ shares: [share(GRAPE, 4), share(ONION, 2)] }), undefined);
+  assert.equal(errorOf({ quantity: 0.3, shares: [share(GRAPE, 0.1), share(ONION, 0.2)] }), undefined);
+  assert.equal(errorOf({ shares: [share(GRAPE, 4), share(ONION, 1)] }), 'splitMismatch');
+  assert.equal(errorOf({ shares: [share(GRAPE, 3), share(GRAPE, 3)] }), 'splitMismatch');
+  assert.equal(errorOf({ isShared: true, shares: [share(GRAPE, 6)] }), 'splitMismatch');
+  assert.equal(check(farmSchema, { name: 'Tomato', crop: 'other', areaAcres: 1.25 }).errors, null);
+  assert.deepEqual(check(farmSchema, { name: ' ', crop: 'x', areaAcres: 0 }).errors, { name: 'required', crop: 'required', areaAcres: 'badArea' });
+});

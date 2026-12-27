@@ -1,0 +1,12 @@
+node_modules/
+.pgdata/
+.env
+*.log
+dist/
+.expo/
+web-build/
+backend/uploads/
+backend/generated/
+farmer-app/android/
+farmer-app/ios/
+.backups/

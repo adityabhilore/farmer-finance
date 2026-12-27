@@ -1,0 +1,29 @@
+{
+  "name": "hishob",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Hishob: a farmer's own record of agri-shop bills, payments and dues",
+  "workspaces": [
+    "shared",
+    "backend",
+    "farmer-app",
+    "admin"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "db:start": "node scripts/db.mjs start",
+    "db:stop": "node scripts/db.mjs stop",
+    "db:generate": "cd backend && prisma generate",
+    "db:migrate": "cd backend && prisma migrate deploy",
+    "db:seed": "cd backend && node prisma/seed.js",
+    "db:demo": "cd backend && node prisma/demo.js",
+    "api": "cd backend && node --watch src/server.js",
+    "app": "cd farmer-app && expo start",
+    "app:web": "cd farmer-app && expo start --web",
+    "admin": "cd admin && vite",
+    "admin:build": "cd admin && vite build",
+    "test": "cd shared && node --test && cd ../backend && node test/run.js"
+  }
+}

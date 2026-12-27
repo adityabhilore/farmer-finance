@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  FARMER
+  ADMIN
+}
+
+enum Category {
+  FERTILIZER
+  PESTICIDE
+  INSECTICIDE
+  FUNGICIDE
+  HERBICIDE
+  SEED
+  EQUIPMENT
+  OTHER
+}
+
+enum Unit {
+  BAG
+  KG
+  GRAM
+  LITRE
+  ML
+  PACKET
+  BOTTLE
+  PIECE
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK
+  OTHER
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  role               Role      @default(FARMER)
+  name               String
+  mobile             String    @unique
+  passwordHash       String
+  village            String
+  taluka             String
+  district           String
+  state              String
+  crop               String    @default("grape")
+  language           String    @default("mr")
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  // Raised on password change or deactivation, which signs out every old token.
+  tokenVersion       Int       @default(0)
+  lastSeenAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  shops     Shop[]
+  farms     Farm[]
+  purchases Purchase[]
+  payments  Payment[]
+  history   History[]
+
+  @@index([district])
+}
+
+model Shop {
+  id         String    @id @default(uuid()) @db.Uuid
+  farmerId   String    @db.Uuid
+  name       String
+  ownerName  String?
+  mobile     String?
+  address    String?
+  notes      String?
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  farmer    User       @relation(fields: [farmerId], references: [id])
+  purchases Purchase[]
+
+  @@index([farmerId])
+}
+
+model Farm {
+  id         String    @id @default(uuid()) @db.Uuid
+  farmerId   String    @db.Uuid
+  name       String
+  crop       String
+  areaAcres  Decimal?  @db.Decimal(8, 2)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  farmer User        @relation(fields: [farmerId], references: [id])
+  shares ItemShare[]
+
+  @@index([farmerId])
+}
+
+/// Money is stored in paise.
+model Purchase {
+  id                 String    @id @default(uuid()) @db.Uuid
+  farmerId           String    @db.Uuid
+  shopId             String    @db.Uuid
+  billNumber         String?
+  purchaseDate       DateTime  @db.Date
+  notes              String?
+  /// Set once when the bill is created. Never updated.
+  originalTotalPaise Int
+  totalPaise         Int
+  photoKey           String?
+  voidedAt           DateTime?
+  voidReason         String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  farmer   User           @relation(fields: [farmerId], references: [id])
+  shop     Shop           @relation(fields: [shopId], references: [id])
+  items    PurchaseItem[]
+  payments Payment[]
+
+  @@index([farmerId, purchaseDate])
+  @@index([shopId])
+}
+
+model PurchaseItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  purchaseId  String   @db.Uuid
+  position    Int
+  productName String
+  category    Category
+  quantity    Decimal  @db.Decimal(12, 3)
+  unit        Unit
+  pricePaise  Int
+  amountPaise Int
+  /// Used on all farms together. Otherwise the shares say which farm, or nothing if not chosen.
+  isShared    Boolean  @default(false)
+
+  purchase Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  shares   ItemShare[]
+
+  @@index([purchaseId])
+}
+
+/// How much of one product went to one farm.
+model ItemShare {
+  itemId   String  @db.Uuid
+  farmId   String  @db.Uuid
+  quantity Decimal @db.Decimal(12, 3)
+
+  item PurchaseItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  farm Farm         @relation(fields: [farmId], references: [id])
+
+  @@id([itemId, farmId])
+  @@index([farmId])
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  farmerId    String        @db.Uuid
+  purchaseId  String        @db.Uuid
+  amountPaise Int
+  method      PaymentMethod
+  paidOn      DateTime      @db.Date
+  note        String?
+  voidedAt    DateTime?
+  voidReason  String?
+  createdAt   DateTime      @default(now())
+
+  farmer   User     @relation(fields: [farmerId], references: [id])
+  purchase Purchase @relation(fields: [purchaseId], references: [id])
+
+  @@index([farmerId, paidOn])
+  @@index([purchaseId])
+}
+
+/// Append-only record of every change to a farmer's money records.
+model History {
+  id         String   @id @default(uuid()) @db.Uuid
+  farmerId   String   @db.Uuid
+  entity     String
+  entityId   String   @db.Uuid
+  purchaseId String?  @db.Uuid
+  action     String
+  reason     String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  farmer User @relation(fields: [farmerId], references: [id])
+
+  @@index([farmerId, createdAt])
+  @@index([purchaseId])
+}
