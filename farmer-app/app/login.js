@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { check, loginSchema } from '@hishob/shared';
 import { login, useStore } from '../src/store/store';
 import { useI18n } from '../src/i18n';
 import { C } from '../src/theme';
 import { Button, ErrorText, Field, Page, T } from '../src/ui/kit';
+import { SupportCall } from '../src/ui/SupportCall';
 
 export default function Login() {
   const { t } = useI18n();
@@ -33,7 +35,10 @@ export default function Login() {
       <Field label={t('password')} value={form.password} onChangeText={set('password')} error={errors.password} secureTextEntry autoCapitalize="none" autoComplete="current-password" onSubmitEditing={submit} />
       <ErrorText code={errors.form} />
       <Button title={t('signIn')} onPress={submit} busy={busy} />
-      <T size={15} color={C.soft}>{t('forgotPassword')}</T>
+      <View style={{ gap: 10 }}>
+        <T size={15} color={C.soft}>{t('forgotPassword')}</T>
+        <SupportCall />
+      </View>
     </Page>
   );
 }

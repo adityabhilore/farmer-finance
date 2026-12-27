@@ -9,6 +9,7 @@ import { CropPicker } from '../src/ui/CropPicker';
 import { Icon } from '../src/ui/icons';
 import { useSyncText } from '../src/ui/SyncNote';
 import { Button, Choices, Field, Heading, Page, T } from '../src/ui/kit';
+import { SupportCall } from '../src/ui/SupportCall';
 import { LANGUAGE_OPTIONS } from './index';
 
 const OPERATION = { bill: 'opBill', payment: 'opPayment', shop: 'opShop', photo: 'opPhoto', profile: 'opProfile', farm: 'opFarm' };
@@ -76,6 +77,7 @@ export default function Settings() {
         <Button kind="outline" title={t(saved ? 'detailsSaved' : 'save')} icon={saved ? 'check' : undefined} onPress={saveDetails} />
       </View>
       <View style={{ gap: 12 }}>
+        <SupportCall />
         <Button kind="outline" title={t('changePassword')} onPress={() => router.push('/new-password')} />
         {leaving ? (
           <View style={{ gap: 10 }}>

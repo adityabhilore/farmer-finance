@@ -41,11 +41,12 @@ function CancelBox({ onCancel, onClose, title }) {
   );
 }
 
-function BillPhoto({ bill }) {
+function BillPhoto({ bill, canChange }) {
   const { t } = useI18n();
   const [url, setUrl] = useState(null);
   const [error, setError] = useState(null);
   const [waiting, setWaiting] = useState(false);
+  const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   async function show() {
     setBusy(true);
@@ -61,6 +62,17 @@ function BillPhoto({ bill }) {
     }
     setBusy(false);
   }
+  async function save(asset) {
+    try {
+      await addPhoto(bill.id, asset);
+      setChanging(false);
+      setWaiting(false);
+      setUrl(null); // the picture on the page may be the old one
+      setError(null);
+    } catch {
+      setError('SERVER_ERROR');
+    }
+  }
   return (
     <View style={{ gap: 10 }}>
       <Heading>{t('billPhoto')}</Heading>
@@ -68,7 +80,9 @@ function BillPhoto({ bill }) {
         : bill.hasPhoto ? <Button kind="outline" icon={bill.isPdf ? 'file' : 'image'} title={t(bill.isPdf ? 'seePdf' : 'seePhoto')} onPress={show} busy={busy} /> : null}
       {waiting ? <View accessibilityLiveRegion="polite"><T size={16}>{t('pdfWaiting')}</T></View> : null}
       <ErrorText code={error} />
-      {!bill.hasPhoto ? <BillFilePicker onPick={(asset) => addPhoto(bill.id, asset).catch(() => setError('SERVER_ERROR'))} /> : null}
+      {changing ? <T>{t('changeFileWhy')}</T> : null}
+      {!bill.hasPhoto || changing ? <BillFilePicker onPick={save} /> : null}
+      {bill.hasPhoto && canChange ? <Button kind="quiet" title={t(changing ? 'keepFile' : 'changeFile')} onPress={() => setChanging(!changing)} /> : null}
     </View>
   );
 }
@@ -153,7 +167,7 @@ export default function Bill() {
         ))}
       </View>
 
-      {!cancelled || bill.hasPhoto ? <BillPhoto bill={bill} /> : null}
+      {!cancelled || bill.hasPhoto ? <BillPhoto bill={bill} canChange={!cancelled} /> : null}
 
       <View style={{ gap: 10 }}>
         <Heading>{t('history')}</Heading>
