@@ -36,6 +36,9 @@ CROP_THEMES.other = {
   ripe: ['#31AA48', '#4DBB5E', '#1A8036'], unripe: ['#BBD35C', '#C9DE74', '#A9C348'], leaf: '#4DB548', leafDark: '#2A8A35',
 };
 
+// One colour for each crop in reports. All five can be told apart, also by people who see few colours.
+export const CROP_CHART = { grape: '#8E1FB0', onion: '#E0408A', pomegranate: '#97101C', sugarcane: '#C07800', other: '#0F7A55' };
+
 // The carbon-copy colours of an Indian shop's bill book.
 export const PAPER = { UNPAID: '#F9CDD5', PARTIAL: '#FCE7A2', PAID: '#D5EDC6' };
 

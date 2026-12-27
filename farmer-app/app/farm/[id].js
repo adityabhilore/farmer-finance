@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { farmReport, formatRupees } from '@hishob/shared';
 import { setFarmHidden, useLedger } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
-import { C, POLA } from '../../src/theme';
-import { SpendList, YearChart } from '../../src/ui/charts';
+import { C, CROP_CHART, POLA } from '../../src/theme';
+import { CategoryPicture, SpendList, useProductPicture, YearChart } from '../../src/ui/charts';
 import { CropMeter } from '../../src/ui/crops';
 import { PeriodPicker, usePeriod } from '../../src/ui/period';
 import { FarmScene } from '../../src/ui/scene';
@@ -19,6 +19,8 @@ function FarmPage({ farm }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { purchases, shopName } = useLedger();
+  const productPicture = useProductPicture();
+  const color = CROP_CHART[farm.crop];
   const period = usePeriod('all');
   const report = useMemo(() => farmReport(farm, period.prefix, purchases), [farm, period.prefix, purchases]);
   const entries = report.entries.slice().sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate));
@@ -56,17 +58,18 @@ function FarmPage({ farm }) {
           {period.mode === 'year' ? (
             <View style={{ gap: 12 }}>
               <Heading>{t('monthByMonth')}</Heading>
-              <YearChart key={period.year} months={report.months} series={[{ key: 'spentPaise', label: t('spentHere'), color: theme.chartBought }]} />
+              <YearChart key={period.year} months={report.months} series={[{ key: 'spentPaise', label: t('spentHere'), color }]} />
             </View>
           ) : null}
           {entries.length ? (
             <>
-              <SpendList title={t('byCategory')} rows={report.byCategory} total={report.spentPaise} name={(r) => t(r.key)} icon />
-              <SpendList title={t('byProduct')} rows={report.byProduct} total={report.spentPaise} />
+              <SpendList title={t('byCategory')} rows={report.byCategory} total={report.spentPaise} name={(r) => t(r.key)} picture={CategoryPicture} color={() => color} />
+              <SpendList title={t('byProduct')} rows={report.byProduct} total={report.spentPaise} picture={productPicture} color={() => color} />
               <View>
                 <Heading>{t('usedHere')}</Heading>
                 {entries.map((e, i) => (
                   <Pressable key={i} accessibilityRole="button" onPress={() => router.push(`/bill/${e.billId}`)} style={[styles.between, { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }]}>
+                    {productPicture({ key: e.productName.trim().toLowerCase() })}
                     <View style={{ flex: 1 }}>
                       <T weight="semi">{`${e.productName}, ${e.quantity} ${t(e.unit)}`}</T>
                       <T size={14} color={C.soft} numberOfLines={1}>{`${date(e.purchaseDate)}, ${shopName(e.shopId)}`}</T>

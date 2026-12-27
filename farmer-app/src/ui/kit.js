@@ -7,6 +7,7 @@ import { C, CROP_THEMES, F, PAPER, POLA } from '../theme';
 import { useI18n } from '../i18n';
 import { useStore } from '../store/store';
 import { Icon } from './icons';
+import { ProductPile } from './pictures';
 import { Toran, usePageWidth, Zigzag } from './pola';
 
 const PreviewCrop = createContext(null);
@@ -264,7 +265,7 @@ export function StatusTag({ status, size = 14 }) {
   );
 }
 
-/** A bill as a slip from the shop's carbon-copy book: pink unpaid, yellow partly paid, green paid. */
+/** A bill as a slip from the shop's carbon-copy book, with pictures of what was bought: pink unpaid, yellow partly paid, green paid. */
 export function BillSlip({ bill, shopName, onPress = () => router.push(`/bill/${bill.id}`) }) {
   const { t, monthShort } = useI18n();
   const [y, m, d] = bill.purchaseDate.split('-').map(Number);
@@ -277,9 +278,9 @@ export function BillSlip({ bill, shopName, onPress = () => router.push(`/bill/${
       style={({ pressed }) => [styles.slip, { backgroundColor: PAPER[bill.status], transform: [{ translateX: pressed ? 4 : 0 }] }]}
     >
       <View style={styles.stub}>
-        <T weight="bold" size={22} style={{ lineHeight: 26 }}>{d}</T>
-        <T size={13} weight="semi" style={{ lineHeight: 18 }}>{monthShort(m)}</T>
-        <T size={12} color={C.soft} style={{ lineHeight: 16 }}>{y}</T>
+        <ProductPile items={bill.items} />
+        <T size={14} weight="semi" style={{ lineHeight: 19 }}>{`${d} ${monthShort(m)}`}</T>
+        {String(y) !== todayIST().slice(0, 4) ? <T size={12} color={C.soft} style={{ lineHeight: 15 }}>{y}</T> : null}
       </View>
       <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 1 }}>
         <T weight="semi" numberOfLines={1}>{products}</T>
@@ -331,6 +332,6 @@ export const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
   footer: { backgroundColor: C.white, borderTopWidth: 1.5, borderTopColor: C.line, paddingHorizontal: 20, paddingTop: 12, gap: 10 },
   slip: { flexDirection: 'row', borderRadius: 4, overflow: 'hidden' },
-  stub: { width: 62, alignItems: 'center', justifyContent: 'center', borderRightWidth: 2, borderStyle: 'dashed', borderColor: '#15301E55', paddingVertical: 8 },
+  stub: { width: 90, gap: 3, alignItems: 'center', justifyContent: 'center', borderRightWidth: 2, borderStyle: 'dashed', borderColor: '#15301E55', paddingVertical: 8 },
   bar: { height: 18, borderRadius: 9, overflow: 'hidden', flexDirection: 'row', gap: 2 },
 });

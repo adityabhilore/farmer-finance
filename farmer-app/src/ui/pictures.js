@@ -1,6 +1,8 @@
 // Drawn pictures for the big choices: what was bought, from which shop, and how it was paid. All on a 100 x 100 board.
+import { Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { POLA } from '../theme';
+import { useStore } from '../store/store';
+import { F, POLA } from '../theme';
 
 const { blue, sun, gulal, marigold } = POLA;
 const INK = '#15203A';
@@ -163,9 +165,7 @@ const PAY = {
 };
 
 const AWNINGS = [[gulal, '#FFFFFF'], [blue, sun], ['#0B8A3C', '#FFFFFF'], [marigold, '#FFF1BF'], ['#8E1FB0', sun]];
-/** A shop front. Each shop keeps its own awning colours. */
-function Shop({ seed }) {
-  const [a, b] = AWNINGS[[...seed].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 9973, 7) % AWNINGS.length];
+function Shop({ colors: [a, b] }) {
   return (
     <G>
       <Ground rx={42} />
@@ -196,6 +196,29 @@ const FARMS = {
 
 const Board = ({ size, children }) => <Svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>{children}</Svg>;
 export const ProductPicture = ({ category, size = 96 }) => <Board size={size}>{PRODUCTS[category] ?? PRODUCTS.OTHER}</Board>;
+/** The first product of a bill, a second one beside it, and how many more there are. */
+export function ProductPile({ items }) {
+  if (items.length === 1) return <ProductPicture category={items[0].category} size={58} />;
+  return (
+    <View style={{ width: 72, height: 50 }}>
+      <View style={{ position: 'absolute', right: 0, top: 0 }}><ProductPicture category={items[1].category} size={44} /></View>
+      <View style={{ position: 'absolute', left: 0, top: 4 }}><ProductPicture category={items[0].category} size={46} /></View>
+      {items.length > 2 ? (
+        <View style={{ position: 'absolute', right: -2, bottom: -4, minWidth: 24, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: blue, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: F.bold, fontSize: 13, lineHeight: 18, color: '#FFFFFF' }} maxFontSizeMultiplier={1.2}>{`+${items.length - 2}`}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 export const PayPicture = ({ kind, size = 96 }) => <Board size={size}>{PAY[kind === 'OTHER' ? 'method_OTHER' : kind]}</Board>;
-export const ShopPicture = ({ id = '', size = 96 }) => <Board size={size}><Shop seed={id} /></Board>;
+
+/** A shop front. Awning colours go by the order the shops were added, so the first five all look different. */
+export function ShopPicture({ id, size = 96 }) {
+  const place = useStore(({ shops }) => {
+    const own = shops.find((s) => s.id === id);
+    return own ? shops.filter((s) => s.createdAt < own.createdAt || (s.createdAt === own.createdAt && s.id < own.id)).length : 0;
+  });
+  return <Board size={size}><Shop colors={AWNINGS[place % AWNINGS.length]} /></Board>;
+}
 export const FarmsPicture = ({ kind, size = 96 }) => <Board size={size}>{FARMS[kind]}</Board>;
