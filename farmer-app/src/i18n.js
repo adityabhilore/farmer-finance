@@ -1,15 +1,16 @@
+import { SHARED_TEXT } from '@hishob/shared';
 import { useStore } from './store/store';
 
 // key: [English, मराठी, हिन्दी]
 const S = {
+  ...SHARED_TEXT, // words that the website uses too
   // Welcome and account
   tagline: ['Your bills. Your payments. Your own record.', 'तुमची बिलं. तुमचे पैसे. तुमचा स्वतःचा हिशोब.', 'आपके बिल. आपका भुगतान. आपका अपना हिसाब.'],
   createAccount: ['Create account', 'खाते उघडा', 'खाता बनाएं'],
   signIn: ['Sign in', 'लॉग इन करा', 'लॉग इन करें'],
   haveAccount: ['I already have an account', 'माझे खाते आधीच आहे', 'मेरा खाता पहले से है'],
   fullName: ['Full name', 'पूर्ण नाव', 'पूरा नाम'],
-  mobile: ['Mobile number', 'मोबाईल नंबर', 'मोबाइल नंबर'],
-  password: ['Password', 'पासवर्ड', 'पासवर्ड'],
+  readPolicy: ['Read our privacy policy', 'आमचे गोपनीयता धोरण वाचा', 'हमारी गोपनीयता नीति पढ़ें'],
   passwordHint: ['At least 8 letters or numbers', 'किमान 8 अक्षरे किंवा अंक', 'कम से कम 8 अक्षर या अंक'],
   village: ['Village', 'गाव', 'गांव'],
   taluka: ['Taluka', 'तालुका', 'तालुका'],
@@ -52,10 +53,6 @@ const S = {
   bought: ['Bought', 'खरेदी', 'खरीदा'],
   paid: ['Paid', 'दिले', 'दिया'],
   left: ['Left', 'बाकी', 'बाकी'],
-  billCount: ['{n} bills', '{n} बिलं', '{n} बिल'],
-  billCountOne: ['1 bill', '1 बिल', '1 बिल'],
-  shopCount: ['{n} shops', '{n} दुकाने', '{n} दुकानें'],
-  shopCountOne: ['1 shop', '1 दुकान', '1 दुकान'],
   allBuying: ['All your buying', 'तुमची एकूण खरेदी', 'आपकी कुल खरीद'],
   latestBills: ['Latest bills', 'नवीन बिलं', 'नए बिल'],
   seeAll: ['See all bills', 'सर्व बिलं पहा', 'सभी बिल देखें'],
@@ -293,18 +290,6 @@ const S = {
   waiting: ['{n} saved on phone, waiting for internet', '{n} नोंदी फोनवर आहेत, इंटरनेटची वाट पाहत आहे', '{n} फोन पर सेव, इंटरनेट का इंतजार'],
   offlineNow: ['No internet. You can keep adding entries.', 'इंटरनेट नाही. तुम्ही नोंदी करत राहू शकता.', 'इंटरनेट नहीं है. आप रिकॉर्ड जोड़ते रह सकते हैं.'],
   tryNow: ['Back up now', 'आता पाठवा', 'अभी भेजें'],
-  deleteAccount: ['Delete account', 'खाते कायमचे मिटवा', 'खाता हमेशा के लिए मिटाएं'],
-  deleteWhat: ['This deletes everything, forever', 'यामुळे सर्व काही कायमचे मिटेल', 'इससे सब कुछ हमेशा के लिए मिट जाएगा'],
-  deleteAlso: ['All payments, photos, PDFs and history', 'सर्व पैसे दिल्याच्या नोंदी, फोटो, PDF आणि इतिहास', 'सभी भुगतान, फोटो, PDF और इतिहास'],
-  deleteLogin: ['Your name, mobile number and password', 'तुमचे नाव, मोबाईल नंबर आणि पासवर्ड', 'आपका नाम, मोबाइल नंबर और पासवर्ड'],
-  deleteNoReturn: ['Nobody can bring it back, not even Hishob support.', 'हे कोणीही परत आणू शकत नाही, हिशोब सपोर्टही नाही.', 'इसे कोई वापस नहीं ला सकता, हिशोब सपोर्ट भी नहीं.'],
-  deleteDue: ['You still have {amount} to pay to shops. Write it down first, because this record will be gone.', 'दुकानांचे अजून {amount} बाकी आहेत. आधी ते लिहून ठेवा, कारण ही नोंद राहणार नाही.', 'दुकानों का अभी {amount} बाकी है. पहले इसे लिख लें, क्योंकि यह रिकॉर्ड नहीं रहेगा.'],
-  deletePassword: ['Type your password to delete', 'मिटवण्यासाठी पासवर्ड टाका', 'मिटाने के लिए पासवर्ड डालें'],
-  deleteNow: ['Delete everything forever', 'सर्व काही कायमचे मिटवा', 'सब कुछ हमेशा के लिए मिटाएं'],
-  keepAccount: ['Keep my account', 'माझे खाते ठेवा', 'मेरा खाता रखें'],
-  accountDeleted: ['Your account and all its records are deleted.', 'तुमचे खाते आणि सर्व नोंदी मिटवल्या आहेत.', 'आपका खाता और सभी रिकॉर्ड मिटा दिए गए हैं.'],
-  farmCount: ['{n} farms', '{n} शेते', '{n} खेत'],
-  farmCountOne: ['1 farm', '1 शेत', '1 खेत'],
   sessionEnded: ['Sign in again to back up your entries', 'नोंदी सुरक्षित ठेवण्यासाठी पुन्हा लॉग इन करा', 'रिकॉर्ड सुरक्षित रखने के लिए फिर लॉग इन करें'],
   problemsTitle: ['These entries were not accepted', 'या नोंदी स्वीकारल्या गेल्या नाहीत', 'ये रिकॉर्ड स्वीकार नहीं हुए'],
   problemsText: ['Your balance does not include them. Add them again if they are correct.', 'त्या तुमच्या हिशोबात धरलेल्या नाहीत. बरोबर असतील तर पुन्हा जोडा.', 'ये आपके हिसाब में शामिल नहीं हैं. सही हों तो फिर जोड़ें.'],
@@ -327,12 +312,9 @@ const S = {
   CASH: ['Cash', 'रोख', 'नकद'], UPI: ['UPI', 'UPI', 'UPI'], BANK: ['Bank', 'बँक', 'बैंक'], method_OTHER: ['Other', 'इतर', 'अन्य'],
 
   // Errors
-  required: ['Fill this in', 'हे भरा', 'इसे भरें'],
   tooLong: ['This is too long', 'हे खूप मोठे आहे', 'यह बहुत लंबा है'],
-  badMobile: ['Enter a 10-digit mobile number', '10 अंकी मोबाईल नंबर टाका', '10 अंकों का मोबाइल नंबर डालें'],
   shortPassword: ['Use at least 8 letters or numbers', 'किमान 8 अक्षरे किंवा अंक वापरा', 'कम से कम 8 अक्षर या अंक डालें'],
   mobileTaken: ['This number already has an account. Sign in instead.', 'या नंबरचे खाते आधीच आहे. लॉग इन करा.', 'इस नंबर का खाता पहले से है. लॉग इन करें.'],
-  wrongPassword: ['The password is wrong', 'पासवर्ड चुकीचा आहे', 'पासवर्ड गलत है'],
   badAmount: ['Enter an amount above zero', 'शून्यापेक्षा जास्त रक्कम टाका', 'शून्य से ज्यादा रकम डालें'],
   amountTooBig: ['This amount is too large', 'ही रक्कम खूप मोठी आहे', 'यह रकम बहुत बड़ी है'],
   badQuantity: ['Enter how many', 'किती ते टाका', 'कितना है, डालें'],
@@ -349,14 +331,9 @@ const S = {
   cancelPaymentsFirst: ['Cancel the payments on this bill first', 'आधी या बिलाच्या पैशांच्या नोंदी रद्द करा', 'पहले इस बिल के भुगतान रद्द करें'],
   billCancelled: ['This bill was cancelled', 'हे बिल रद्द केले आहे', 'यह बिल रद्द हो चुका है'],
   fixAbove: ['Check the parts marked above', 'वर दाखवलेल्या चुका दुरुस्त करा', 'ऊपर दिखाई गलतियां ठीक करें'],
-  WRONG_LOGIN: ['The mobile number or password is wrong', 'मोबाईल नंबर किंवा पासवर्ड चुकीचा आहे', 'मोबाइल नंबर या पासवर्ड गलत है'],
-  ACCOUNT_PAUSED: ['This account is paused. Contact Hishob support.', 'हे खाते थांबवले आहे. हिशोब सपोर्टशी संपर्क करा.', 'यह खाता रोका गया है. हिशोब सपोर्ट से संपर्क करें.'],
-  TOO_MANY_TRIES: ['Too many tries. Wait 15 minutes.', 'खूप वेळा प्रयत्न केला. 15 मिनिटे थांबा.', 'बहुत बार कोशिश हुई. 15 मिनट रुकें.'],
-  OFFLINE: ['Could not reach the internet. Check your signal and try again.', 'इंटरनेट मिळाले नाही. सिग्नल तपासून पुन्हा प्रयत्न करा.', 'इंटरनेट नहीं मिला. सिग्नल देखकर फिर कोशिश करें.'],
   OVERPAID: ['More than what was left on the bill', 'बिलाच्या बाकी रकमेपेक्षा जास्त', 'बिल की बाकी रकम से ज्यादा'],
   SHOP_HAS_DUES: ['This shop still has money to be paid', 'या दुकानाचे देणे अजून बाकी आहे', 'इस दुकान का बाकी अभी है'],
   NOT_FOUND: ['The bill or shop it belongs to was not found', 'संबंधित बिल किंवा दुकान सापडले नाही', 'इससे जुड़ा बिल या दुकान नहीं मिली'],
-  SERVER_ERROR: ['Something went wrong. Try again.', 'काहीतरी चुकले. पुन्हा प्रयत्न करा.', 'कुछ गड़बड़ हुई. फिर कोशिश करें.'],
 };
 
 const COLUMN = { en: 0, mr: 1, hi: 2 };

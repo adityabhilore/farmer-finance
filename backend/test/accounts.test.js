@@ -134,4 +134,12 @@ test('admin manages accounts, sees no money, and a reset forces a new password',
   await admin('post', `/admin/farmers/${f.id}/status`, { isActive: false }).expect(200);
   await f.as(fresh.token)('get', '/snapshot').expect(401);
   await request(app).post('/api/auth/login').send({ mobile: f.mobile, password: 'brand-new-1' }).expect(403);
+
+  // A farmer without the app can delete the account on the website with the temporary password.
+  const g = await farmer();
+  const given = (await admin('post', `/admin/farmers/${g.id}/reset-password`).expect(200)).body.temporaryPassword;
+  const once = (await request(app).post('/api/auth/login').send({ mobile: g.mobile, password: given }).expect(200)).body.token;
+  await g.as(once)('post', '/auth/delete-account', { password: given }).expect(200);
+  assert.equal(await db.user.count({ where: { id: g.id } }), 0);
+  await admin('post', '/auth/delete-account', { password: 'admin-pass' }).expect(403);
 });

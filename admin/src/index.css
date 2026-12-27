@@ -15,6 +15,10 @@
   --color-vine: #5a2472;
   --color-due: #a63208;
   --color-paid: #1f6b34;
+  /* The farmer app's Pola colours, for the public pages. */
+  --color-pola: #1746b8;
+  --color-sun: #ffd43b;
+  --color-gulal: #d6156c;
 }
 
 @layer base {
@@ -27,5 +31,7 @@
   .btn { @apply inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-vine bg-white px-4 font-semibold text-vine transition-colors hover:bg-vine hover:text-white disabled:pointer-events-none disabled:opacity-40; }
   .btn-main { @apply bg-vine text-white hover:bg-ink hover:border-ink; }
   .btn-due { @apply border-due text-due hover:bg-due; }
+  /* The zigzag edge of a bullock's cloth, as in the app. */
+  .cloth-edge { height: 10px; background: linear-gradient(135deg, var(--color-gulal) 50%, transparent 50%) 0 0 / 14px 10px, linear-gradient(225deg, var(--color-gulal) 50%, transparent 50%) 0 0 / 14px 10px; }
   .field { @apply min-h-11 w-full rounded-lg border-[1.5px] border-line bg-white px-3 text-base; }
 }

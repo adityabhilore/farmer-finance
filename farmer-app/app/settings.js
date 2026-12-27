@@ -86,6 +86,7 @@ export default function Settings() {
             <Button kind="quiet" title={t('keep')} onPress={() => setLeaving(false)} />
           </View>
         ) : <Button kind="quiet" title={t('signOut')} onPress={() => setLeaving(true)} />}
+        <Button kind="quiet" title={t('privacyPolicy')} onPress={() => router.push('/privacy')} />
         <Button kind="quiet" title={t('deleteAccount')} onPress={() => router.push('/delete-account')} />
       </View>
     </Page>
