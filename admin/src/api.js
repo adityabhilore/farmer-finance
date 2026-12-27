@@ -1,4 +1,4 @@
-const SERVER = (import.meta.env.VITE_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+export const SERVER = (import.meta.env.VITE_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 const KEY = 'hishob_admin_token';
 
 // Kept for this browser tab only, so closing it signs the admin out.

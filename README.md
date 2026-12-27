@@ -48,7 +48,7 @@ To open the app on a phone, connect it to the same Wi-Fi and allow Node.js throu
 - **Bought and paid stay separate.** Reports show both and never add them together.
 - **Cost per farm.** A farmer can add farms (grapes, onion, any crop) and say which farm each product was for, divide it between farms by quantity, or mark it for all farms. This only splits what products cost. What is still owed is always kept per shop.
 - **Nothing is changed in secret.** Corrections and cancellations need a reason and stay in the bill's history. The first bill total is always kept.
-- **A farmer can delete the whole account.** With their password, this deletes every record and bill photo for good.
+- **A farmer can delete the whole account,** in the app or on the website. With their password, this deletes every record and bill photo for good.
 - **Offline first.** Entries are saved on the phone, then sent in order when there is internet. Every entry has its own id, so sending it twice saves it once.
 - **Privacy.** The API only returns a farmer's records to that farmer. Admins see account details and counts, never shops, bills or amounts.
 
@@ -70,4 +70,5 @@ Run `npm audit` before each release, and never `npm audit fix --force`: it insta
 2. Fill in the three `CLOUDINARY_` values. Without them, bill photos and PDFs are saved in `backend/uploads`. Then add a PDF to a bill and open it: some Cloudinary accounts block PDFs until PDF delivery is allowed in the Security settings.
 3. Set `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_SUPPORT_PHONE` for the app and `VITE_API_URL` for the admin site before building them.
 4. Set up daily database backups, and delete old ones after a fixed time, because a deleted account is still in them.
-5. Publish a privacy policy, and a web page where a farmer can ask to delete the account. Google Play asks for both.
+5. Fill in `POLICY_DETAILS` in `shared/src/legal.js` and have the privacy policy read by someone who knows the law. Until then the pages say they are a draft.
+6. Give Google Play the two public pages of the admin site: `/privacy` and `/delete-account`. Add `?lang=en` for English. The site's host must send every address to `index.html`.

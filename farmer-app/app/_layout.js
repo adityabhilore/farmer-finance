@@ -13,7 +13,7 @@ import { Intro } from '../src/ui/Intro';
 import { useTheme } from '../src/ui/kit';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-const OPEN_PAGES = ['/', '/login', '/register'];
+const OPEN_PAGES = ['/', '/login', '/register', '/privacy'];
 
 export default function Root() {
   const [fontsReady] = useFonts({ Mukta_400Regular, Mukta_600SemiBold, Mukta_800ExtraBold, YatraOne_400Regular });

@@ -1,10 +1,14 @@
-import { StrictMode, useState } from 'react';
+import { lazy, StrictMode, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { api, token } from './api.js';
 import { Overview } from './Overview.jsx';
 import { Farmer, Farmers } from './Farmers.jsx';
 import './index.css';
+
+// Open to everyone, without signing in. Google Play links to both.
+const PrivacyPage = lazy(() => import('./PublicPages.jsx').then((m) => ({ default: m.PrivacyPage })));
+const DeleteAccountPage = lazy(() => import('./PublicPages.jsx').then((m) => ({ default: m.DeleteAccountPage })));
 
 function SignIn({ onDone }) {
   const [error, setError] = useState('');
@@ -61,4 +65,16 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>);
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <BrowserRouter>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
+          <Route path="*" element={<App />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  </StrictMode>,
+);

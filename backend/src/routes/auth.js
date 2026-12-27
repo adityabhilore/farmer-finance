@@ -77,8 +77,11 @@ authRoutes.post('/change-password', anyState, async (req, res) => {
   res.json(session(user));
 });
 
-/** Deletes the farmer, every record and every bill photo. Nothing is kept, so it cannot be undone. */
-authRoutes.post('/delete-account', requireUser('FARMER'), limiter(10, (req) => req.user.id), async (req, res) => {
+/**
+ * Deletes the farmer, every record and every bill photo. Nothing is kept, so it cannot be undone.
+ * A temporary password from support is enough, so a farmer without the app can do it on the website.
+ */
+authRoutes.post('/delete-account', requireUser('FARMER', { allowPasswordChange: true }), limiter(10, (req) => req.user.id), async (req, res) => {
   const { password } = parse(deleteAccountSchema, req.body);
   if (!(await bcrypt.compare(password, req.user.passwordHash))) {
     throw new ApiError(400, 'WRONG_PASSWORD', 'The password is wrong.', { password: 'wrongPassword' });
