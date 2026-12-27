@@ -7,6 +7,7 @@ import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-cont
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { CROP_THEMES, F, POLA } from '../theme';
 import { GRAPE_ORDER, GRAPES, GrapeTop } from './crops';
+import { Burst, keys, move, steps } from './gulal';
 import { Bullock, Toran, usePageWidth, Zigzag } from './pola';
 
 const NATIVE = Platform.OS !== 'web';
@@ -26,32 +27,8 @@ const seen = () => NATIVE ? false : globalThis.sessionStorage?.getItem(KEY) === 
 let played = seen();
 const markPlayed = () => { played = true; if (!NATIVE) globalThis.sessionStorage?.setItem(KEY, '1'); };
 
-/** A value that goes from `a` to `b` between two times. The easing is sampled, so the phone can run it without JavaScript. */
-function move(clock, start, end, a, b, easing = Easing.out(Easing.cubic), unit) {
-  const n = easing === Easing.linear ? 1 : 16;
-  const at = Array.from({ length: n + 1 }, (_, i) => i / n);
-  return clock.interpolate({
-    inputRange: at.map((x) => start + (end - start) * x),
-    outputRange: at.map((x) => { const v = a + (b - a) * easing(x); return unit ? `${v}${unit}` : v; }),
-    extrapolate: 'clamp',
-  });
-}
-const keys = (clock, points, unit) => clock.interpolate({
-  inputRange: points.map((p) => p[0]), outputRange: points.map((p) => (unit ? `${p[1]}${unit}` : p[1])), extrapolate: 'clamp',
-});
-
-// Steps of the bullock: legs swing between -1 and 1 while it walks in, and faster while it pulls.
-const STEPS = (() => {
-  const points = [[0, 0]];
-  const run = (from, to, half) => {
-    points.push([from, 0]);
-    for (let t = from + half / 2, side = 1; t < to - half / 2; t += half, side = -side) points.push([t, side]);
-    points.push([to, 0]);
-  };
-  run(WALK[0], WALK[1], 130);
-  run(PULL, END, 90);
-  return points;
-})();
+// The bullock walks in, and steps faster while it pulls.
+const STEPS = steps([[WALK[0], WALK[1], 130], [PULL, END, 90]]);
 
 function Berry({ clock, berry, index, scale, drop }) {
   const size = 21 * scale;
@@ -73,46 +50,6 @@ function Berry({ clock, berry, index, scale, drop }) {
       <Animated.View style={[ball, { backgroundColor: ripe, borderColor: c.ripe[2], opacity: move(clock, ripens, ripens + 90, 0, 1, Easing.linear) }]} />
       <View style={{ position: 'absolute', left: size * 0.22, top: size * 0.23, width: size * 0.27, height: size * 0.18, borderRadius: size, backgroundColor: '#FFFFFF', opacity: 0.45 }} />
     </Animated.View>
-  );
-}
-
-const BITS = Array.from({ length: 20 }, (_, i) => {
-  const angle = (i / 20) * Math.PI * 2 + (i % 3) * 0.12;
-  const far = 120 + ((i * 53) % 5) * 22;
-  return { x: Math.cos(angle) * far, y: Math.sin(angle) * far * 0.85, size: 8 + (i % 4) * 4, color: [POLA.gulal, POLA.sun, POLA.marigold, '#FFFFFF'][i % 4], turn: i % 2 ? 260 : -260 };
-});
-const PUFFS = [{ x: -86, y: 10, size: 150 }, { x: 80, y: -16, size: 170 }, { x: 0, y: 34, size: 190 }];
-
-/** Gulal thrown up when the name lands. */
-function Burst({ clock }) {
-  const end = LAND + 700;
-  return (
-    <View style={{ position: 'absolute', left: '50%', top: '50%' }}>
-      {PUFFS.map((p) => (
-        <Animated.View
-          key={p.x}
-          style={{
-            position: 'absolute', left: -p.size / 2, top: -p.size / 2, width: p.size, height: p.size, borderRadius: p.size / 2, backgroundColor: POLA.gulal,
-            opacity: keys(clock, [[LAND - 1, 0], [LAND, 0.9], [LAND + 260, 0.75], [end, 0]]),
-            transform: [{ translateX: move(clock, LAND, end, 0, p.x) }, { translateY: move(clock, LAND, end, 0, p.y) }, { scale: move(clock, LAND, end, 0.3, 1.25) }],
-          }}
-        />
-      ))}
-      {BITS.map((b, i) => (
-        <Animated.View
-          key={i}
-          style={{
-            position: 'absolute', left: -b.size / 2, top: -b.size / 2, width: b.size, height: b.size, borderRadius: i % 3 ? b.size / 2 : 2, backgroundColor: b.color,
-            opacity: keys(clock, [[LAND - 1, 0], [LAND, 1], [end - 160, 1], [end + 40, 0]]),
-            transform: [
-              { translateX: move(clock, LAND, end, 0, b.x) },
-              { translateY: move(clock, LAND, end + 60, 0, b.y + 40, (x) => 1.7 * x * (2 - x) - 0.7 * x) },
-              { rotate: move(clock, LAND, end, 0, b.turn, Easing.linear, 'deg') },
-            ],
-          }}
-        />
-      ))}
-    </View>
   );
 }
 
@@ -156,7 +93,7 @@ function Sheet({ clock, width, height }) {
 
         <View style={{ position: 'absolute', left: 0, right: 0, top: height * 0.38 - (logo * 1.3 + word * 1.3) / 2, alignItems: 'center' }}>
           <View style={{ width: logo, height: logo * 1.22 }}>
-            <Burst clock={clock} />
+            <Burst clock={clock} at={LAND} />
             <Animated.View
               style={{
                 flex: 1, transformOrigin: '50% 100%',

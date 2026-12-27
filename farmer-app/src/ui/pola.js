@@ -105,7 +105,7 @@ export function Bullock({ width = 150, walk }) {
         <Path d="M156-12q3-4 8-6" stroke={sun} strokeWidth={HORN} fill="none" strokeLinecap="round" />
         <Path d="M154 32c-10-3-18 1-20 8 8 3 16 1 21-4z" fill="#EDE6D9" />
         <Circle cx={172} cy={36} r={2.8} fill="#1C1512" />
-        <Path d="M184 52q5 0 6 4" stroke="#1C1512" strokeWidth={2.5} fill="none" strokeLinecap="round" />
+        <Path d="M180 50q3 6 10 4" stroke="#1C1512" strokeWidth={2.5} fill="none" strokeLinecap="round" />
         <Path d="M164 24c5 4 11 4 16 1" stroke={gulal} strokeWidth={4} fill="none" />
         {[[166, 27, sun], [173, 29, '#FFFFFF'], [180, 27, sun]].map(([x, y, fill]) => <Circle key={x} cx={x} cy={y} r={3} fill={fill} />)}
         <Path d="M50 60c18 2 36 0 52-4l4 36-7-5-7 7-7-7-7 7-7-7-7 7-7-7-7 6z" fill={gulal} />
