@@ -7,6 +7,7 @@ import { addPhoto, cancelEntry, photoSource, useLedger, useStore } from '../../s
 import { useI18n } from '../../src/i18n';
 import { C, PAPER } from '../../src/theme';
 import { useFarmLabel } from '../../src/ui/FarmChoice';
+import { ProductPicture } from '../../src/ui/pictures';
 import { PhotoPicker } from '../../src/ui/PhotoPicker';
 import { Button, ErrorText, Field, Heading, Money, Page, styles, T } from '../../src/ui/kit';
 
@@ -108,6 +109,7 @@ export default function Bill() {
           <View style={{ borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#15301E55' }} />
           {bill.items.map((item, i) => (
             <View key={i} style={[styles.between, { alignItems: 'flex-start' }]}>
+              <ProductPicture category={item.category} size={48} />
               <View style={{ flex: 1 }}>
                 <T weight="semi">{item.productName}</T>
                 <T size={14} color={C.soft}>{`${item.quantity} ${t(item.unit)} × ${formatRupees(item.pricePaise)}`}</T>

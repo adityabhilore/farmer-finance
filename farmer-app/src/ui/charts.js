@@ -3,8 +3,10 @@ import { Pressable, View } from 'react-native';
 import { formatRupees } from '@hishob/shared';
 import { useI18n } from '../i18n';
 import { C } from '../theme';
+import { useKnownProducts } from './billItems';
 import { Dot, Icon } from './icons';
 import { Button, Heading, Money, styles, T, useTheme } from './kit';
+import { ProductPicture } from './pictures';
 
 /** Twelve months side by side. series: [{ key, label, color }]. Tapping a month shows its amounts. */
 export function YearChart({ months, series }) {
@@ -48,26 +50,40 @@ export function YearChart({ months, series }) {
   );
 }
 
-/** Amounts from largest to smallest, each with a bar. Rows open something when onPress is given. */
-export function SpendList({ title, rows, total, name = (r) => r.label, icon, onPress }) {
+/**
+ * Amounts from largest to smallest, each with a picture and a bar that shows its part of the total.
+ * Rows open something when onPress is given. `color` gives a row its own colour, such as its crop.
+ */
+export function SpendList({ title, rows, total, name = (r) => r.label, picture, color, onPress }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);
+  const all = open || rows.length <= 6; // hiding a single row would not save any space
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 14 }}>
       <Heading>{title}</Heading>
       {(all ? rows : rows.slice(0, 5)).map((r) => (
-        <Pressable key={r.key} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} onPress={() => onPress(r)} style={{ gap: 5 }}>
-          <View style={styles.between}>
-            {icon ? <Icon name={r.key} size={24} tint={theme.unripe[0]} /> : null}
-            <T style={{ flex: 1 }} numberOfLines={2}>{name(r)}</T>
-            <Money paise={r.amountPaise} />
-            {onPress ? <Icon name="next" size={16} color={C.soft} /> : null}
+        <Pressable key={r.key} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} onPress={() => onPress(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 48, alignItems: 'center' }}>{picture(r)}</View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={[styles.between, { alignItems: 'flex-end' }]}>
+              <T style={{ flex: 1, lineHeight: 23 }} numberOfLines={2}>{name(r)}</T>
+              <Money paise={r.amountPaise} size={18} />
+            </View>
+            <View style={{ height: 12, borderRadius: 4, backgroundColor: color?.(r) ?? theme.chartBought, width: `${Math.max(1.5, (r.amountPaise / total) * 100)}%` }} />
           </View>
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.chartBought, width: `${Math.max(1, (r.amountPaise / total) * 100)}%` }} />
+          {onPress ? <Icon name="next" size={16} color={C.soft} /> : null}
         </Pressable>
       ))}
-      {rows.length > 5 && !all ? <Button kind="quiet" title={t('showAll')} onPress={() => setAll(true)} /> : null}
+      {!all ? <Button kind="quiet" title={t('showAll')} onPress={() => setOpen(true)} /> : null}
     </View>
   );
+}
+
+export const CategoryPicture = (r) => <ProductPicture category={r.key} size={46} />;
+/** Report rows only carry the product's name, so its picture comes from the bills. */
+export function useProductPicture() {
+  const known = useKnownProducts();
+  const kinds = new Map(known.map((k) => [k.productName.trim().toLowerCase(), k.category]));
+  return (r) => <ProductPicture category={kinds.get(r.key)} size={46} />;
 }
