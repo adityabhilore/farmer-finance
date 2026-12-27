@@ -189,6 +189,33 @@
               }
             }
           ]
+        },
+        {
+          "name": "Delete account (cannot be undone)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/delete-account",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"type the password here\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },

@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
-import { changePasswordSchema, loginSchema, profileSchema, registerSchema } from '@hishob/shared';
+import { changePasswordSchema, deleteAccountSchema, loginSchema, profileSchema, registerSchema } from '@hishob/shared';
 import { db } from '../lib/db.js';
 import { config } from '../config.js';
 import { requireUser, signToken } from '../lib/auth.js';
 import { ApiError, parse } from '../lib/errors.js';
+import { removePhoto } from '../lib/photos.js';
 import { userView } from '../lib/view.js';
 
 const ROUNDS = config.isTest ? 4 : 11;
@@ -74,4 +75,32 @@ authRoutes.post('/change-password', anyState, async (req, res) => {
     },
   });
   res.json(session(user));
+});
+
+/** Deletes the farmer, every record and every bill photo. Nothing is kept, so it cannot be undone. */
+authRoutes.post('/delete-account', requireUser('FARMER'), limiter(10, (req) => req.user.id), async (req, res) => {
+  const { password } = parse(deleteAccountSchema, req.body);
+  if (!(await bcrypt.compare(password, req.user.passwordHash))) {
+    throw new ApiError(400, 'WRONG_PASSWORD', 'The password is wrong.', { password: 'wrongPassword' });
+  }
+  const { id } = req.user;
+  const own = { farmerId: id };
+  const photoKeys = async (client) =>
+    (await client.purchase.findMany({ where: { ...own, photoKey: { not: null } }, select: { photoKey: true } })).map((p) => p.photoKey);
+  // Files go first. If one cannot be deleted, the account stays and the farmer can try again.
+  const removed = new Set(await photoKeys(db));
+  for (const key of removed) await removePhoto(key);
+  const late = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id}::uuid FOR UPDATE`; // nothing new can be added from here on
+    const keys = await photoKeys(tx);
+    await tx.history.deleteMany({ where: own });
+    await tx.payment.deleteMany({ where: own });
+    await tx.purchase.deleteMany({ where: own });
+    await tx.farm.deleteMany({ where: own });
+    await tx.shop.deleteMany({ where: own });
+    await tx.user.deleteMany({ where: { id } });
+    return keys.filter((key) => !removed.has(key));
+  }, { timeout: 30_000 });
+  for (const key of late) await removePhoto(key).catch(console.error);
+  res.json({ deleted: true });
 });

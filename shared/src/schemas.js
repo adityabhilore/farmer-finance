@@ -52,6 +52,7 @@ export const profileSchema = registerSchema
   .extend({ crop: z.enum(CROPS), language: z.enum(LANGUAGES) })
   .partial();
 export const changePasswordSchema = z.object({ currentPassword: text(200), newPassword: password });
+export const deleteAccountSchema = loginSchema.pick({ password: true });
 
 export const shopSchema = z.object({
   id: id.optional(),

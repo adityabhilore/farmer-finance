@@ -80,10 +80,11 @@ export default function Settings() {
         {leaving ? (
           <View style={{ gap: 10 }}>
             {outbox.length ? <T weight="semi" color={C.due}>{t('signOutUnsent', { n: outbox.length })}</T> : <T>{t('signOutSafe')}</T>}
-            <Button kind="danger" title={t('signOut')} onPress={logout} />
+            <Button kind="danger" title={t('signOut')} onPress={() => logout()} />
             <Button kind="quiet" title={t('keep')} onPress={() => setLeaving(false)} />
           </View>
         ) : <Button kind="quiet" title={t('signOut')} onPress={() => setLeaving(true)} />}
+        <Button kind="quiet" title={t('deleteAccount')} onPress={() => router.push('/delete-account')} />
       </View>
     </Page>
   );
