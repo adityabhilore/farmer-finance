@@ -38,7 +38,7 @@ app.use((error, _req, res, _next) => {
   if (res.headersSent) return res.end();
   let e = error;
   if (error instanceof multer.MulterError) {
-    e = new ApiError(400, 'BAD_PHOTO', error.code === 'LIMIT_FILE_SIZE' ? 'The photo must be under 8 MB.' : 'Send one bill photo.');
+    e = new ApiError(400, 'BAD_PHOTO', error.code === 'LIMIT_FILE_SIZE' ? 'The file must be under 8 MB.' : 'Send one bill photo or PDF.');
   } else if (error.type === 'entity.parse.failed') {
     e = new ApiError(400, 'INVALID', 'The request is not valid JSON.');
   } else if (error.code === 'P2002') {

@@ -217,16 +217,18 @@ export async function cancelEntry(kind, id, reason) {
   return { id };
 }
 
+/** True for a PDF picked on this phone. Some phones give no type, only the name. */
+export const isPdf = (asset) => asset.mimeType === 'application/pdf' || /\.pdf$/i.test(asset.name ?? '');
 export async function addPhoto(billId, asset) {
-  const uri = await keepPhoto(asset, billId);
+  const uri = await keepPhoto(isPdf(asset) ? { ...asset, mimeType: 'application/pdf' } : asset, billId);
   const bill = get().purchases.find((p) => p.id === billId);
   await commit(
-    { purchases: [{ ...bill, hasPhoto: true, localPhoto: uri }] },
+    { purchases: [{ ...bill, hasPhoto: true, isPdf: isPdf(asset), localPhoto: uri }] },
     { method: 'POST', path: `/purchases/${billId}/photo`, photoUri: uri, label: 'photo', name: shopName(bill.shopId) },
   );
 }
 export async function photoSource(bill) {
-  if (bill.localPhoto) return { url: bill.localPhoto, isPdf: false };
+  if (bill.localPhoto) return { url: bill.localPhoto, isPdf: bill.isPdf, waiting: true };
   return request('GET', `/purchases/${bill.id}/photo`, { token: get().token });
 }
 

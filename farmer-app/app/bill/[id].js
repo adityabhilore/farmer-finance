@@ -8,7 +8,7 @@ import { useI18n } from '../../src/i18n';
 import { C, PAPER } from '../../src/theme';
 import { useFarmLabel } from '../../src/ui/FarmChoice';
 import { ProductPicture } from '../../src/ui/pictures';
-import { PhotoPicker } from '../../src/ui/PhotoPicker';
+import { BillFilePicker } from '../../src/ui/BillFilePicker';
 import { Button, ErrorText, Field, Heading, Money, Page, styles, T } from '../../src/ui/kit';
 
 const TEETH = Array.from({ length: 24 }, () => 'l8.333 10 8.333-10').join('');
@@ -45,13 +45,16 @@ function BillPhoto({ bill }) {
   const { t } = useI18n();
   const [url, setUrl] = useState(null);
   const [error, setError] = useState(null);
+  const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   async function show() {
     setBusy(true);
     setError(null);
+    setWaiting(false);
     try {
       const photo = await photoSource(bill);
-      if (photo.isPdf) await Linking.openURL(photo.url);
+      if (photo.isPdf && photo.waiting) setWaiting(true);
+      else if (photo.isPdf) await Linking.openURL(photo.url);
       else setUrl(photo.url);
     } catch (e) {
       setError(e.status === 0 ? 'photoOffline' : 'SERVER_ERROR');
@@ -62,9 +65,10 @@ function BillPhoto({ bill }) {
     <View style={{ gap: 10 }}>
       <Heading>{t('billPhoto')}</Heading>
       {url ? <Image source={{ uri: url }} accessibilityLabel={t('billPhoto')} resizeMode="contain" style={{ width: '100%', aspectRatio: 0.75, backgroundColor: C.white }} />
-        : bill.hasPhoto ? <Button kind="outline" icon="image" title={t('seePhoto')} onPress={show} busy={busy} /> : null}
+        : bill.hasPhoto ? <Button kind="outline" icon={bill.isPdf ? 'file' : 'image'} title={t(bill.isPdf ? 'seePdf' : 'seePhoto')} onPress={show} busy={busy} /> : null}
+      {waiting ? <View accessibilityLiveRegion="polite"><T size={16}>{t('pdfWaiting')}</T></View> : null}
       <ErrorText code={error} />
-      {!bill.hasPhoto ? <PhotoPicker onPick={(asset) => addPhoto(bill.id, asset).catch(() => setError('SERVER_ERROR'))} /> : null}
+      {!bill.hasPhoto ? <BillFilePicker onPick={(asset) => addPhoto(bill.id, asset).catch(() => setError('SERVER_ERROR'))} /> : null}
     </View>
   );
 }

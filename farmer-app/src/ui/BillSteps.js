@@ -10,7 +10,7 @@ import { amountOf, BLANK, toSave, useKnownProducts } from './billItems';
 import { CropMeter } from './crops';
 import { SPLIT, SplitFields, toShares, useFarmOptions } from './FarmChoice';
 import { Icon } from './icons';
-import { PhotoPicker } from './PhotoPicker';
+import { BillFilePicker } from './BillFilePicker';
 import { FarmsPicture, PayPicture, ProductPicture, ShopPicture } from './pictures';
 import { BigMoney, Button, Choices, DateField, ErrorText, Field, goBack, Heading, Money, Page, styles, T, useTheme } from './kit';
 import { usePageWidth } from './pola';
@@ -391,7 +391,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
           <DateField label={t('whenBought')} value={purchaseDate} onChange={(d) => { setErrors({}); setDate(d); }} />
           {extras ? (
             <View style={{ gap: 16 }}>
-              <View style={{ gap: 6 }}><T weight="semi" size={16}>{t('billPhoto')}</T><PhotoPicker onPick={setPhoto} picked={Boolean(photo)} /></View>
+              <View style={{ gap: 6 }}><T weight="semi" size={16}>{t('billPhoto')}</T><BillFilePicker onPick={setPhoto} picked={photo} /></View>
               <Field label={t('billNumber')} value={billNumber} onChangeText={setBillNumber} error={errors.billNumber} />
               <Field label={t('notes')} value={notes} onChangeText={setNotes} error={errors.notes} multiline />
             </View>

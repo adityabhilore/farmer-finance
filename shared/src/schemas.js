@@ -7,6 +7,8 @@ export const METHODS = ['CASH', 'UPI', 'BANK', 'OTHER'];
 export const CROPS = ['grape', 'onion', 'pomegranate', 'sugarcane'];
 export const FARM_CROPS = [...CROPS, 'other'];
 export const LANGUAGES = ['mr', 'hi', 'en'];
+/** The largest bill photo or PDF: 8 MB. */
+export const MAX_BILL_FILE_BYTES = 8 * 1024 * 1024;
 
 // Messages are keys. The app translates them; the API returns them with an English fallback.
 const text = (max, key = 'required') => z.string({ error: key }).trim().min(1, key).max(max, 'tooLong');

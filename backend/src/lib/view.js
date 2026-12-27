@@ -13,6 +13,7 @@ export const purchaseView = ({ farmerId, photoKey, items, payments, ...p }) => (
   ...p,
   purchaseDate: day(p.purchaseDate),
   hasPhoto: Boolean(photoKey),
+  isPdf: Boolean(photoKey?.endsWith('.pdf')),
   items: items
     .slice()
     .sort((a, b) => a.position - b.position)

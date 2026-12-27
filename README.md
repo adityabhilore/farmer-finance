@@ -62,6 +62,6 @@ This uses the separate database in `TEST_DATABASE_URL` and empties it first. For
 ## Before real farmers use it
 
 1. Host PostgreSQL and the API over HTTPS with `NODE_ENV=production`, a new `JWT_SECRET`, and `CORS_ORIGINS` set to the admin site's address. With `NODE_ENV=production` the API expects exactly one proxy in front of it.
-2. Fill in the three `CLOUDINARY_` values. Without them, bill photos are saved in `backend/uploads`.
+2. Fill in the three `CLOUDINARY_` values. Without them, bill photos and PDFs are saved in `backend/uploads`. Then add a PDF to a bill and open it: some Cloudinary accounts block PDFs until PDF delivery is allowed in the Security settings.
 3. Set `EXPO_PUBLIC_API_URL` for the app and `VITE_API_URL` for the admin site before building them.
 4. Set up daily database backups.
