@@ -1,7 +1,7 @@
 // Admins look after accounts and run the app. Only adminRecords.js returns a farmer's shops, bills or amounts, and only while the farmer allows it.
 import { Router } from 'express';
 import { z } from 'zod';
-import { deleteFarmerSchema, farmerSchema, mayDo } from '@hishob/shared';
+import { deleteFarmerSchema, farmerSchema, mayDo, todayIST } from '@hishob/shared';
 import { db } from '../lib/db.js';
 import { removeAccount } from '../lib/account.js';
 import { allow, requireUser } from '../lib/auth.js';
@@ -12,7 +12,7 @@ import { live, readSettings } from '../lib/content.js';
 import { hashPassword, loginLimits, mobileIsFree, signIn, temporary } from './auth.js';
 import { adminHelpRoutes } from './adminHelp.js';
 import { adminRecordRoutes } from './adminRecords.js';
-import { adminReportRoutes } from './adminReports.js';
+import { adminReportRoutes, overTime } from './adminReports.js';
 import { adminTeamRoutes } from './adminTeam.js';
 import { adminContentRoutes, latestActions, logAction, paging } from './adminContent.js';
 
@@ -35,9 +35,11 @@ const account = {
   crop: true, language: true, isActive: true, mustChangePassword: true, lastSeenAt: true, supportUntil: true, createdAt: true,
 };
 
+/** The dashboard. Everyone sees the counts. The charts, names and activity need the same right as the page they come from. */
 adminRoutes.get('/overview', async (req, res) => {
   const monthAgo = monthBack();
-  const [farmers, active, joined, paused, bills, districts, crops, languages, settings, liveNotices, waitingHelp, actions] = await Promise.all([
+  const today = new Date(todayIST());
+  const [farmers, active, joined, paused, bills, districts, crops, languages, settings, liveNotices, waitingHelp, actions, billsThisWeek, usedToday, oldestHelp, newest, charts] = await Promise.all([
     db.user.count({ where: FARMER }),
     db.user.count({ where: { ...FARMER, lastSeenAt: { gte: monthAgo } } }),
     db.user.count({ where: { ...FARMER, createdAt: { gte: monthAgo } } }),
@@ -50,12 +52,18 @@ adminRoutes.get('/overview', async (req, res) => {
     db.notice.count({ where: live() }),
     db.helpRequest.count({ where: { doneAt: null } }),
     mayDo(req.user) ? latestActions() : [], // only the main admin sees what others did
+    db.purchase.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 86400_000) } } }),
+    db.usageDay.findUnique({ where: { day: today } }),
+    db.helpRequest.findFirst({ where: { doneAt: null }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+    mayDo(req.user, 'FARMERS', 'HELP') ? db.user.findMany({ where: FARMER, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, name: true, village: true, district: true, createdAt: true } }) : [],
+    mayDo(req.user, 'REPORTS') ? overTime() : null,
   ]);
   const plain = (rows) => rows.map(({ _count, ...r }) => ({ ...r, farmers: _count })).sort((a, b) => b.farmers - a.farmers);
   res.json({
     farmers, active, joined, paused, bills,
     districts: plain(districts), crops: plain(crops), languages: plain(languages),
-    settings, liveNotices, waitingHelp, actions,
+    settings, liveNotices, waitingHelp, actions, billsThisWeek, newest, charts,
+    usedToday: usedToday?.farmers ?? 0, waitingSince: oldestHelp?.createdAt ?? null,
   });
 });
 

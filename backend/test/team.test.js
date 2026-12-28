@@ -33,6 +33,10 @@ test('each admin opens only what their login allows', async () => {
     }
     const overview = (await admin('get', '/overview').expect(200)).body;
     assert.equal(overview.actions.length > 0, right === 'TEAM');
+    // The dashboard gives names and charts only to those who may open the page they come from.
+    assert.equal(overview.newest.length > 0, ['TEAM', 'FARMERS', 'HELP'].includes(right));
+    assert.equal(overview.charts !== null, ['TEAM', 'REPORTS'].includes(right));
+    assert.ok(overview.usedToday > 0);
   }
   assert.equal(await db.user.count({ where: { id: f.id } }), 1);
   await f.call('get', '/admin/team').expect(403);
