@@ -70,10 +70,10 @@ export function Button({ title, onPress, kind = 'primary', icon, busy, style }) 
   );
 }
 
-export function IconButton({ name, label, onPress, color = C.ink, bg = C.white }) {
+export function IconButton({ name, label, onPress, color = C.ink, bg = C.white, size = 24 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.iconButton, { backgroundColor: bg }]}>
-      <Icon name={name} color={color} weight={2.2} />
+      <Icon name={name} size={size} color={color} weight={size > 24 ? 2 : 2.2} />
     </Pressable>
   );
 }
