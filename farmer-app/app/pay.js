@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Platform, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { BackHandler, Platform, View } from 'react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatRupees, METHODS, todayIST, toPaise } from '@hishob/shared';
@@ -10,7 +10,7 @@ import { C } from '../src/theme';
 import { Cleared } from '../src/ui/Cleared';
 import { CropMeter, useRipening } from '../src/ui/crops';
 import { FarmScene } from '../src/ui/scene';
-import { BillSlip, Button, Choices, DateField, Field, Page, T, useTheme } from '../src/ui/kit';
+import { BillSlip, Button, Choices, DateField, Field, goBack, Page, T, useTheme } from '../src/ui/kit';
 
 const share = (shop) => (shop?.purchasedPaise ? shop.paidPaise / shop.purchasedPaise : 0);
 
@@ -48,6 +48,20 @@ export default function Pay() {
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  // An amount that is entered but not saved must not get lost without a word.
+  const amountPaise = toPaise(amount) ?? 0;
+  const unsaved = !saved && amountPaise > 0 && bill?.remainingPaise > 0;
+  const back = useCallback(() => {
+    if (unsaved) setLeaving((now) => !now);
+    else goBack();
+  }, [unsaved]);
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android' || !unsaved) return undefined;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
+    return () => listener.remove();
+  }, [back, unsaved]));
 
   if (saved && shop) {
     return shop.remainingPaise
@@ -70,9 +84,9 @@ export default function Pay() {
   async function submit() {
     setBusy(true);
     const before = share(shop);
-    const amountPaise = toPaise(amount) ?? 0;
     const result = await addPayment({ purchaseId: id, amountPaise, method, paidOn, note });
     setBusy(false);
+    setLeaving(false);
     if (result.errors) return setErrors(result.errors);
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setSaved({ amountPaise, before });
@@ -82,8 +96,23 @@ export default function Pay() {
   const quick = [{ value: rupees(bill.remainingPaise), label: t('fullAmount', { amount: formatRupees(bill.remainingPaise) }) }];
   if (half > 0 && half < bill.remainingPaise) quick.push({ value: rupees(half), label: t('halfAmount', { amount: formatRupees(half) }) });
 
+  const save = <Button title={amountPaise > 0 ? t('savePaymentOf', { amount: formatRupees(amountPaise) }) : t('savePayment')} onPress={submit} busy={busy} />;
+
+  if (leaving && unsaved) {
+    return (
+      <Page title={t('notSavedYet')} onBack={back} part="leaving">
+        <View accessibilityLiveRegion="polite"><T size={18}>{t('notSavedText', { amount: formatRupees(amountPaise), shop: shop.name })}</T></View>
+        <View style={{ gap: 12 }}>
+          {save}
+          <Button kind="danger" title={t('leaveNow')} onPress={() => goBack()} />
+        </View>
+      </Page>
+    );
+  }
   return (
-    <Page title={t('recordPayment')} footer={<Button title={t('savePayment')} onPress={submit} busy={busy} />}>
+    <Page title={t('recordPayment')} onBack={back} part="form" footer={bill.remainingPaise > 0 ? save : null}>
+      {/* A swipe would close the page without asking. */}
+      <Stack.Screen options={{ gestureEnabled: !unsaved }} />
       {bill.remainingPaise > 0 ? (
         <>
           <BillSlip bill={bill} shopName={shop.name} />
