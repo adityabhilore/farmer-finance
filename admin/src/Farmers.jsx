@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from './api.js';
 import { useLoad } from './useLoad.js';
+import { Confirm, day, Pager, Problem } from './ui.jsx';
 
-const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : 'Never');
+const lastDay = (iso) => (iso ? day(iso) : 'Never');
 const State = ({ on }) => <span className={`font-semibold ${on ? 'text-paid' : 'text-due'}`}>{on ? 'Active' : 'Paused'}</span>;
 
 export function Farmers() {
@@ -39,19 +40,19 @@ export function Farmers() {
         </label>
         {district && <button className="btn" onClick={() => change('district', '')}>Only {district}: show all districts</button>}
       </div>
-      {error && <p role="alert" className="font-semibold text-due">{error}</p>}
+      <Problem>{error}</Problem>
       {data && (data.farmers.length ? (
         <div className="overflow-x-auto bg-white">
           <table className="w-full min-w-[46rem] text-left">
             <thead className="border-b-2 border-ink"><tr>{['Name', 'Mobile', 'Village', 'District', 'Last opened', 'Account'].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
             <tbody>
               {data.farmers.map((f) => (
-                <tr key={f.id} className="border-b border-line hover:bg-leaf">
-                  <td className="px-4 py-3"><Link to={`/farmers/${f.id}`} className="font-semibold text-vine underline underline-offset-4">{f.name}</Link></td>
+                <tr key={f.id} className="border-b border-line hover:bg-page">
+                  <td className="px-4 py-3"><Link to={`/farmers/${f.id}`} className="link">{f.name}</Link></td>
                   <td className="px-4 py-3 tabular-nums">{f.mobile}</td>
                   <td className="px-4 py-3">{f.village}</td>
                   <td className="px-4 py-3">{f.district}</td>
-                  <td className="px-4 py-3">{day(f.lastSeenAt)}</td>
+                  <td className="px-4 py-3">{lastDay(f.lastSeenAt)}</td>
                   <td className="px-4 py-3"><State on={f.isActive} /></td>
                 </tr>
               ))}
@@ -59,13 +60,7 @@ export function Farmers() {
           </table>
         </div>
       ) : <p className="text-lg">No farmer matches this search.</p>)}
-      {data?.pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center gap-4">
-          <button className="btn" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous</button>
-          <span>Page {data.page} of {data.pages}</span>
-          <button className="btn" disabled={data.page >= data.pages} onClick={() => change('page', String(data.page + 1))}>Next</button>
-        </nav>
-      )}
+      {data && <Pager {...data} onPage={(page) => change('page', String(page))} />}
     </div>
   );
 }
@@ -81,29 +76,18 @@ export function Farmer() {
   const { data, error, setData } = useLoad(`/farmers/${id}`);
   const [action, setAction] = useState(null);
   const [password, setPassword] = useState('');
-  const [problem, setProblem] = useState('');
-  const [busy, setBusy] = useState(false);
-  const dialog = useRef(null);
-  if (error) return <p role="alert" className="font-semibold text-due">{error}</p>;
+  if (error) return <Problem>{error}</Problem>;
   if (!data) return <p>Loading</p>;
   const f = data.farmer;
-  const ask = (name) => { setAction(name); setProblem(''); dialog.current.showModal(); };
-  async function confirm() {
-    setBusy(true);
-    try {
-      if (action === 'reset') setPassword((await api(`/farmers/${id}/reset-password`, { method: 'POST' })).temporaryPassword);
-      else setData(await api(`/farmers/${id}/status`, { method: 'POST', body: { isActive: action === 'resume' } }));
-      dialog.current.close();
-    } catch (e) {
-      setProblem(e.message);
-    }
-    setBusy(false);
+  async function run() {
+    if (action === 'reset') setPassword((await api(`/farmers/${id}/reset-password`, { method: 'POST' })).temporaryPassword);
+    else setData(await api(`/farmers/${id}/status`, { method: 'POST', body: { isActive: action === 'resume' } }));
   }
-  const details = [['Mobile', f.mobile], ['Village', f.village], ['Taluka', f.taluka], ['District', f.district], ['State', f.state], ['Joined', day(f.createdAt)], ['Last opened', day(f.lastSeenAt)], ['Account', <State key="s" on={f.isActive} />]];
+  const details = [['Mobile', f.mobile], ['Village', f.village], ['Taluka', f.taluka], ['District', f.district], ['State', f.state], ['Joined', day(f.createdAt)], ['Last opened', lastDay(f.lastSeenAt)], ['Account', <State key="s" on={f.isActive} />]];
   return (
     <div className="space-y-8">
       <div>
-        <Link to="/farmers" className="font-semibold text-vine underline underline-offset-4">All farmers</Link>
+        <Link to="/farmers" className="link">All farmers</Link>
         <h1 className="mt-2 text-4xl">{f.name}</h1>
       </div>
       <dl className="grid max-w-3xl gap-x-10 sm:grid-cols-2">
@@ -118,18 +102,10 @@ export function Farmer() {
         </div>
       )}
       <div className="flex flex-wrap gap-3">
-        <button className="btn" onClick={() => ask('reset')}>Reset password</button>
-        {f.isActive ? <button className="btn btn-due" onClick={() => ask('pause')}>Pause account</button> : <button className="btn" onClick={() => ask('resume')}>Turn account on</button>}
+        <button className="btn" onClick={() => setAction('reset')}>Reset password</button>
+        {f.isActive ? <button className="btn btn-due" onClick={() => setAction('pause')}>Pause account</button> : <button className="btn" onClick={() => setAction('resume')}>Turn account on</button>}
       </div>
-      <dialog ref={dialog} aria-labelledby="ask" className="m-auto w-full max-w-md rounded-lg p-7 text-ink backdrop:bg-ink/60">
-        <h2 id="ask" className="text-2xl">{action && ACTIONS[action].title}</h2>
-        <p className="mt-2 mb-5">{action && ACTIONS[action].text}</p>
-        {problem && <p role="alert" className="mb-4 font-semibold text-due">{problem}</p>}
-        <div className="flex flex-wrap gap-3">
-          <button className={`btn ${action === 'pause' ? 'btn-due' : 'btn-main'}`} disabled={busy} onClick={confirm}>{action && ACTIONS[action].title}</button>
-          <button className="btn border-transparent" onClick={() => dialog.current.close()}>Go back</button>
-        </div>
-      </dialog>
+      {action && <Confirm title={ACTIONS[action].title} action={ACTIONS[action].title} danger={action === 'pause'} run={run} onClose={() => setAction(null)}>{ACTIONS[action].text}</Confirm>}
     </div>
   );
 }

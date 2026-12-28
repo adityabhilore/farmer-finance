@@ -1,7 +1,7 @@
 // Pages for farmers that anyone can open: the privacy policy, and deleting an account without the app.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { check, dashboard, formatRupees, loginSchema, POLICY_DETAILS, privacyPolicy, sharedText } from '@hishob/shared';
+import { check, dashboard, formatRupees, loginSchema, privacyPolicy, sharedText } from '@hishob/shared';
 import { SERVER } from './api.js';
 
 const LANGUAGES = [['mr', 'मराठी'], ['hi', 'हिन्दी'], ['en', 'English']];
@@ -49,12 +49,21 @@ function useLanguage(title) {
   return { language, t, setLanguage: (code) => setParams({ lang: code }, { replace: true }) };
 }
 
+/** What the admin filled in: { info }, or { failed } without internet. Empty while it is on its way. */
+function useInfo() {
+  const [state, setState] = useState({});
+  useEffect(() => {
+    call('GET', '/app-info').then(setState, () => setState({ failed: true }));
+  }, []);
+  return state;
+}
+
 function Frame({ language, setLanguage, t, title, children }) {
   return (
-    <div className="min-h-dvh bg-[#f3f6ff] text-[#15203a]">
+    <div className="min-h-dvh bg-page">
       <header className="bg-pola text-white">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <span className="font-sign text-4xl text-sun" lang="mr">हिशोब</span>
+          <span className="font-sign text-4xl text-amount" lang="mr">हिशोब</span>
           <div className="flex gap-1">
             {LANGUAGES.map(([code, name]) => (
               <button key={code} lang={code} aria-pressed={code === language} onClick={() => setLanguage(code)} className={`min-h-11 rounded-lg px-3 font-semibold ${code === language ? 'bg-white text-pola' : 'text-white hover:bg-white/15'}`}>{name}</button>
@@ -77,10 +86,13 @@ function Frame({ language, setLanguage, t, title, children }) {
 
 export function PrivacyPage() {
   const page = useLanguage('privacyPolicy');
-  const { title, draft, intro, sections } = privacyPolicy(page.language);
+  const { info, failed } = useInfo();
+  const { title, draft, intro, sections } = privacyPolicy(page.language, info);
+  if (!info && !failed) return <Frame {...page} title={title} />;
+  const note = failed ? page.t('OFFLINE') : draft;
   return (
     <Frame {...page} title={title}>
-      {draft && <p className="mb-4 font-semibold text-due">{draft}</p>}
+      {note && <p className="mb-4 font-semibold text-due">{note}</p>}
       <p>{intro}</p>
       {sections.map((section) => (
         <section key={section.title} className="mt-8">
@@ -92,11 +104,12 @@ export function PrivacyPage() {
   );
 }
 
-const MAIN = 'min-h-13 w-full rounded-xl bg-[#ffc71f] px-5 font-semibold disabled:opacity-60';
+const MAIN = 'min-h-13 w-full rounded-xl bg-sun px-5 font-semibold disabled:opacity-60';
 
 export function DeleteAccountPage() {
   const page = useLanguage('deleteAccount');
   const { t } = page;
+  const { info } = useInfo();
   const [form, setForm] = useState({ mobile: '', password: '' });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -203,7 +216,7 @@ export function DeleteAccountPage() {
         {field('password', { type: 'password', autoComplete: 'current-password' })}
         {problem}
         <button disabled={busy} className={MAIN}>{t('next')}</button>
-        <p className="text-base">{t('forgot')} {POLICY_DETAILS.contact}</p>
+        <p className="text-base">{t('forgot')} {info?.supportPhone || info?.contact}</p>
       </form>
     </Frame>
   );

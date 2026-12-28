@@ -288,6 +288,8 @@ const S = {
   signOut: ['Sign out', 'लॉग आउट', 'लॉग आउट'],
   signOutUnsent: ['{n} entries are only on this phone. Signing out now deletes them.', '{n} नोंदी फक्त या फोनवर आहेत. आता लॉग आउट केल्यास त्या पुसल्या जातील.', '{n} रिकॉर्ड सिर्फ इस फोन पर हैं. अभी लॉग आउट करने पर वे मिट जाएंगे.'],
   signOutSafe: ['Your records are safely backed up. Sign in again to see them.', 'तुमच्या नोंदी सुरक्षित ठेवल्या आहेत. पुन्हा लॉग इन करून पाहू शकता.', 'आपके रिकॉर्ड सुरक्षित हैं. फिर लॉग इन करके देख सकते हैं.'],
+  messageFrom: ['Message from Hishob', 'हिशोबकडून निरोप', 'हिशोब की ओर से संदेश'],
+  messageRead: ['OK, I read it', 'ठीक आहे, वाचले', 'ठीक है, पढ़ लिया'],
   backedUp: ['All entries are backed up', 'सर्व नोंदी सुरक्षित आहेत', 'सभी रिकॉर्ड सुरक्षित हैं'],
   backingUp: ['Backing up', 'नोंदी पाठवत आहे', 'रिकॉर्ड भेजे जा रहे हैं'],
   waiting: ['{n} saved on phone, waiting for internet', '{n} नोंदी फोनवर आहेत, इंटरनेटची वाट पाहत आहे', '{n} फोन पर सेव, इंटरनेट का इंतजार'],

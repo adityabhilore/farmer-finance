@@ -7,31 +7,37 @@
 @theme {
   --font-sans: 'Mukta', sans-serif;
   --font-sign: 'Yatra One', 'Mukta', serif;
-  --color-ink: #15301e;
-  --color-soft: #46594b;
-  --color-leaf: #eef4e4;
-  --color-line: #b9c7b6;
+  /* The farmer app's Pola colours: the painted horns and cloth of the bullock festival. */
+  --color-ink: #15203a;
+  --color-soft: #4c5876;
+  --color-page: #f3f6ff;
+  --color-line: #c3cde4;
+  --color-pola: #1746b8;
+  --color-night: #123a9c;
+  --color-sun: #ffc71f;
+  --color-amount: #ffd43b;
+  --color-gulal: #d6156c;
+  --color-leaf: #0e5230;
   --color-soil: #4a2c20;
-  --color-vine: #5a2472;
   --color-due: #a63208;
   --color-paid: #1f6b34;
-  /* The farmer app's Pola colours, for the public pages. */
-  --color-pola: #1746b8;
-  --color-sun: #ffd43b;
-  --color-gulal: #d6156c;
 }
 
 @layer base {
-  body { @apply bg-leaf font-sans text-ink antialiased; }
+  body { @apply bg-page font-sans text-ink antialiased; }
   h1, h2 { @apply font-sign text-balance; }
   button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--color-vine); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-gulal); outline-offset: 2px; }
 }
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-vine bg-white px-4 font-semibold text-vine transition-colors hover:bg-vine hover:text-white disabled:pointer-events-none disabled:opacity-40; }
-  .btn-main { @apply bg-vine text-white hover:bg-ink hover:border-ink; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border-2 border-pola bg-white px-4 font-semibold text-pola transition-colors hover:bg-pola hover:text-white disabled:pointer-events-none disabled:opacity-45; }
+  .btn-main { @apply border-sun bg-sun text-ink hover:border-amount hover:bg-amount hover:text-ink; }
   .btn-due { @apply border-due text-due hover:bg-due; }
-  /* The zigzag edge of a bullock's cloth, as in the app. */
-  .cloth-edge { height: 10px; background: linear-gradient(135deg, var(--color-gulal) 50%, transparent 50%) 0 0 / 14px 10px, linear-gradient(225deg, var(--color-gulal) 50%, transparent 50%) 0 0 / 14px 10px; }
-  .field { @apply min-h-11 w-full rounded-lg border-[1.5px] border-line bg-white px-3 text-base; }
+  .btn-plain { @apply border-transparent bg-transparent; }
+  .link { @apply font-semibold text-pola underline underline-offset-4; }
+  .field { @apply min-h-11 w-full rounded-lg border-[1.5px] border-line bg-white px-3 text-base aria-invalid:border-due; }
+  .sheet { @apply bg-white p-5 sm:p-7; }
+  /* The zigzag edge of a bullock's cloth, as in the app: hanging down, and along the side of the menu. */
+  .cloth-edge { height: 10px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M0 0h14L7 10z' fill='%23d6156c'/%3E%3C/svg%3E") 0 0 / 14px 10px repeat-x; }
+  .cloth-side { width: 10px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M0 0v14L10 7z' fill='%23d6156c'/%3E%3C/svg%3E") 0 0 / 10px 14px repeat-y; }
 }

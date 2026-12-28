@@ -25,6 +25,9 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     token.set(null);
     window.location.assign('/');
   }
-  if (!res.ok) throw new Error(data?.error?.message ?? 'Something went wrong. Try again.');
+  if (!res.ok) {
+    const { message = 'Something went wrong. Try again.', code, fields } = data?.error ?? {};
+    throw Object.assign(new Error(message), { code, fields });
+  }
   return data;
 }

@@ -36,6 +36,10 @@
     {
       "key": "farmId",
       "value": ""
+    },
+    {
+      "key": "noticeId",
+      "value": ""
     }
   ],
   "item": [
@@ -1012,6 +1016,194 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/admin/farmers/{{farmerId}}/reset-password",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "App settings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/settings",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change app settings",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/admin/settings",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supportPhone\": \"98765 43210\",\n  \"owner\": \"\",\n  \"contact\": \"\",\n  \"updated\": \"\",\n  \"backupDays\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "App settings for everyone",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/app-info",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Messages",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/notices?page=1",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('noticeId', data.notices[0]?.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Count who gets a message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/notices/audience",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"districts\": [\n    \"Nashik\"\n  ],\n  \"crops\": [],\n  \"languages\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Send message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/notices",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texts\": {\n    \"mr\": {\n      \"title\": \"नमस्कार\",\n      \"text\": \"हा चाचणी निरोप आहे.\"\n    },\n    \"en\": {\n      \"title\": \"Hello\",\n      \"text\": \"This is a test message.\"\n    }\n  },\n  \"districts\": [\n    \"Nashik\"\n  ],\n  \"crops\": [],\n  \"languages\": [],\n  \"endsOn\": \"2027-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('noticeId', data.notice.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stop message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/notices/{{noticeId}}/stop",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "What admins did",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/log?page=1",
             "header": [],
             "auth": {
               "type": "bearer",

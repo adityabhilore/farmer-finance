@@ -9,6 +9,7 @@ import {
   paymentSchema, purchaseSchema, shopSchema, shopSummaries, splitIsRight, todayIST, voidSchema, withBalances, yearlyReport,
 } from '@hishob/shared';
 import { db } from '../lib/db.js';
+import { noticesFor, readSettings } from '../lib/content.js';
 import { requireUser } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
 import { photoLink, removePhoto, savePhoto } from '../lib/photos.js';
@@ -106,12 +107,14 @@ const loadFarms = async (farmerId) => (await db.farm.findMany({ where: { farmerI
 // ---- Everything at once, for the phone's offline copy
 
 recordRoutes.get('/snapshot', inTurn(async (req, res) => {
-  const [[shops, purchases, payments], farms, history] = await Promise.all([
+  const [[shops, purchases, payments], farms, history, notices, info] = await Promise.all([
     loadLedger(req.user.id),
     loadFarms(req.user.id),
     db.history.findMany({ where: { farmerId: req.user.id }, orderBy: { createdAt: 'asc' } }),
+    noticesFor(req.user),
+    readSettings(),
   ]);
-  res.json({ shops, farms, purchases, payments, history: history.map(historyView), takenAt: new Date() });
+  res.json({ shops, farms, purchases, payments, history: history.map(historyView), notices, info, takenAt: new Date() });
 }));
 
 // ---- Shops
