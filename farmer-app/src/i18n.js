@@ -371,13 +371,6 @@ export function translate(language, key, values = {}) {
   return row[COLUMN[language] ?? 0].replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
 }
 
-// Names that are the same in every shop. Medicines are left out on purpose: those must be read from the packet.
-const COMMON_NAMES = {
-  FERTILIZER: [['Urea', 'युरिया', 'यूरिया'], ['DAP', 'DAP', 'DAP'], ['Potash', 'पोटॅश', 'पोटाश'], ['10:26:26', '10:26:26', '10:26:26'], ['12:32:16', '12:32:16', '12:32:16'], ['19:19:19', '19:19:19', '19:19:19']],
-  SEED: [['Onion seed', 'कांदा बी', 'प्याज का बीज'], ['Soybean seed', 'सोयाबीन बियाणे', 'सोयाबीन बीज'], ['Maize seed', 'मका बियाणे', 'मक्का बीज'], ['Wheat seed', 'गहू बियाणे', 'गेहूं बीज']],
-  EQUIPMENT: [['Drip pipe', 'ठिबक पाईप', 'ड्रिप पाइप'], ['Pipe', 'पाईप', 'पाइप'], ['Spray pump', 'फवारणी पंप', 'स्प्रे पंप'], ['Rope', 'दोरी', 'रस्सी']],
-};
-
 const MONTHS = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   mr: ['जाने', 'फेब्रु', 'मार्च', 'एप्रिल', 'मे', 'जून', 'जुलै', 'ऑग', 'सप्टें', 'ऑक्टो', 'नोव्हें', 'डिसें'],
@@ -394,7 +387,6 @@ export function useI18n() {
   return {
     language,
     t: (key, values) => translate(language, key, values),
-    commonNames: (category) => (COMMON_NAMES[category] ?? []).map((row) => row[COLUMN[language] ?? 0]),
     count: (key, n) => translate(language, n === 1 ? `${key}One` : key, { n }),
     monthShort: (month) => MONTHS[language][month - 1],
     monthLong: (month) => LONG_MONTHS[language][month - 1],

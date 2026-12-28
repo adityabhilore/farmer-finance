@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { mayDo } from '@hishob/shared';
 import { useLoad } from './useLoad.js';
 import { Actions } from './Activity.jsx';
 import { POLICY_FIELDS, SETTING_NAMES } from './Settings.jsx';
@@ -37,12 +38,13 @@ function Share({ title, rows, by, total }) {
 }
 
 /** What is waiting for an admin. */
-function ToDo({ settings, waitingHelp }) {
+function ToDo({ me, settings, ...data }) {
+  const waitingHelp = mayDo(me, 'HELP') ? data.waitingHelp : 0;
   const missing = POLICY_FIELDS.filter((key) => !settings[key]).map((key) => SETTING_NAMES[key].toLowerCase());
-  const work = [
+  const work = mayDo(me, 'SETTINGS') ? [
     !settings.supportPhone && 'Farmers see no call button, because there is no support phone number.',
     missing.length > 0 && `The privacy policy is still a draft. Missing: ${missing.join(', ')}.`,
-  ].filter(Boolean);
+  ].filter(Boolean) : [];
   if (!work.length && !waitingHelp) return null;
   return (
     <section className="max-w-3xl border-l-8 border-sun bg-white p-5">
@@ -59,12 +61,13 @@ function ToDo({ settings, waitingHelp }) {
   );
 }
 
-export function Overview() {
+export function Overview({ me }) {
   const { data, error } = useLoad('/overview');
   if (error) return <Problem>{error}</Problem>;
   if (!data) return <p>Loading</p>;
   const shown = data.districts.slice(0, 11);
   const rest = data.districts.slice(11).reduce((t, d) => t + d.farmers, 0);
+  const opensFarmers = mayDo(me, 'FARMERS', 'HELP');
   const map = plots(rest ? [...shown, { district: 'Other districts', state: '', farmers: rest }] : shown);
   return (
     <div className="space-y-11">
@@ -76,10 +79,10 @@ export function Overview() {
         </p>
         <p className="mt-2 text-lg">
           {data.liveNotices ? `${data.liveNotices} ${data.liveNotices === 1 ? 'message is' : 'messages are'} showing in the app now.` : 'No message is showing in the app now.'}{' '}
-          <Link to="/messages" className="link">Open messages</Link>
+          {mayDo(me, 'MESSAGES') && <Link to="/messages" className="link">Open messages</Link>}
         </p>
       </section>
-      <ToDo {...data} />
+      <ToDo me={me} {...data} />
       <section>
         <h2 className="text-2xl">Where they farm</h2>
         <p className="mb-3 text-soft">Each field is a district. A bigger field has more farmers.</p>
@@ -98,7 +101,7 @@ export function Overview() {
               );
               return (
                 <div key={`${p.state}-${p.district}`} className="absolute p-[3px]" style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${p.w}%`, height: `${p.h}%` }}>
-                  {p.state ? <Link to={`/farmers?district=${encodeURIComponent(p.district)}`} title={`${p.district}: ${p.farmers}`} className="block h-full hover:brightness-125">{plot}</Link> : plot}
+                  {p.state && opensFarmers ? <Link to={`/farmers?district=${encodeURIComponent(p.district)}`} title={`${p.district}: ${p.farmers}`} className="block h-full hover:brightness-125">{plot}</Link> : plot}
                 </div>
               );
             })}
@@ -110,11 +113,13 @@ export function Overview() {
           <Share title="Main crop" rows={data.crops} by="crop" total={data.farmers} />
           <Share title="Language of the app" rows={data.languages} by="language" total={data.farmers} />
         </div>
-        <section>
-          <h2 className="mb-3 text-2xl">What admins did last</h2>
-          <Actions actions={data.actions} />
-          <Link to="/activity" className="link mt-4 inline-block">See all activity</Link>
-        </section>
+        {mayDo(me) && (
+          <section>
+            <h2 className="mb-3 text-2xl">What admins did last</h2>
+            <Actions actions={data.actions} />
+            <Link to="/activity" className="link mt-4 inline-block">See all activity</Link>
+          </section>
+        )}
       </div>
     </div>
   );

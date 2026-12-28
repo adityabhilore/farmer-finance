@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { mayDo, todayIST } from '@hishob/shared';
 import { config } from '../config.js';
 import { db } from './db.js';
 import { ApiError } from './errors.js';
@@ -27,11 +28,26 @@ export function requireUser(role, { allowPasswordChange = false } = {}) {
     if (user.mustChangePassword && !allowPasswordChange) {
       throw new ApiError(403, 'PASSWORD_CHANGE_REQUIRED', 'Set a new password to continue.');
     }
-    const hourAgo = Date.now() - 3600_000;
-    if (!user.lastSeenAt || user.lastSeenAt.getTime() < hourAgo) {
-      await db.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } });
-    }
+    await noteUse(user);
     req.user = user;
     next();
   };
 }
+
+/** Remembers when the account was used, at most once an hour, and counts each farmer once a day. */
+async function noteUse({ id, role, lastSeenAt }) {
+  const now = new Date();
+  const newDay = !lastSeenAt || todayIST(lastSeenAt) !== todayIST(now);
+  if (!newDay && now - lastSeenAt < 3600_000) return;
+  // Only the first of several requests at the same moment changes the row, so nobody is counted twice.
+  const { count } = await db.user.updateMany({ where: { id, lastSeenAt }, data: { lastSeenAt: now } });
+  if (count && newDay && role === 'FARMER') {
+    await db.$executeRaw`INSERT INTO "UsageDay" (day, farmers) VALUES (${todayIST(now)}::date, 1) ON CONFLICT (day) DO UPDATE SET farmers = "UsageDay".farmers + 1`;
+  }
+}
+
+/** For admins: opens a route only with one of these rights. The main admin may do everything. */
+export const allow = (...rights) => (req, _res, next) => {
+  if (!mayDo(req.user, ...rights)) throw new ApiError(403, 'NO_RIGHT', 'Your login does not allow this. Ask the main admin.');
+  next();
+};

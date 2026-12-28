@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { farmReport, formatRupees } from '@hishob/shared';
 import { setFarmHidden, useLedger } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
-import { C, CROP_CHART, POLA } from '../../src/theme';
+import { C, CROP_CHART, cropLook, POLA } from '../../src/theme';
 import { CategoryPicture, SpendList, useProductPicture, YearChart } from '../../src/ui/charts';
 import { CropMeter } from '../../src/ui/crops';
 import { PeriodPicker, usePeriod } from '../../src/ui/period';
@@ -20,7 +20,7 @@ function FarmPage({ farm }) {
   const insets = useSafeAreaInsets();
   const { purchases, shopName } = useLedger();
   const productPicture = useProductPicture();
-  const color = CROP_CHART[farm.crop];
+  const color = CROP_CHART[cropLook(farm.crop)];
   const period = usePeriod('all');
   const report = useMemo(() => farmReport(farm, period.prefix, purchases), [farm, period.prefix, purchases]);
   const entries = report.entries.slice().sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate));

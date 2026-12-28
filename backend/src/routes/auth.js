@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcrypt'; // the native one: it works beside the main thread, so sign-ins do not hold up other farmers
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
@@ -43,6 +44,9 @@ export async function signIn(role, body) {
 // and only wrong tries count. Each mobile number has its own small limit.
 const wrongOnly = { skipSuccessfulRequests: true };
 export const loginLimits = [limiter(300, byIp, wrongOnly), limiter(10, byMobile, wrongOnly)];
+
+/** A password to read out. It opens nothing except the page where its owner chooses their own. */
+export const temporary = () => String(randomInt(10_000_000, 100_000_000));
 
 export async function mobileIsFree(mobile) {
   if (await db.user.findUnique({ where: { mobile } })) {

@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatRupees, todayIST } from '@hishob/shared';
-import { C, CROP_THEMES, F, PAPER, POLA } from '../theme';
+import { C, CROP_THEMES, cropLook, F, PAPER, POLA } from '../theme';
 import { useI18n } from '../i18n';
 import { useStore } from '../store/store';
 import { Icon } from './icons';
@@ -15,7 +15,7 @@ export const CropPreview = PreviewCrop.Provider; // lets registration show a loo
 export function useTheme() {
   const preview = useContext(PreviewCrop);
   const saved = useStore((s) => s.user?.crop);
-  const crop = preview ?? (CROP_THEMES[saved] ? saved : 'grape');
+  const crop = preview ? cropLook(preview) : (CROP_THEMES[saved] ? saved : 'grape');
   return { crop, ...CROP_THEMES[crop] };
 }
 

@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import {
-  billFarmsSchema, correctionSchema, dashboard, farmReport, farmSchema, helpSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, MAX_WAITING_HELP, monthlyReport,
+  billFarmsSchema, correctionSchema, dashboard, FARM_CROPS, farmReport, farmSchema, helpSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, MAX_WAITING_HELP, monthlyReport,
   paymentSchema, purchaseSchema, shopSchema, shopSummaries, splitIsRight, todayIST, voidSchema, withBalances, yearlyReport,
 } from '@hishob/shared';
 import { db } from '../lib/db.js';
-import { noticesFor, readSettings } from '../lib/content.js';
+import { noticesFor, readLists, readSettings } from '../lib/content.js';
 import { requireUser } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
 import { photoLink, removePhoto, savePhoto } from '../lib/photos.js';
@@ -45,6 +45,11 @@ async function ownShop(tx, id, farmerId) {
   const shop = await tx.shop.findFirst({ where: { id, farmerId } });
   if (!shop) throw notFound('Shop');
   return shop;
+}
+
+/** A crop that is drawn in the app, or one that an admin added. */
+async function knownCrop(crop) {
+  if (!FARM_CROPS.includes(crop) && !(await db.listItem.findFirst({ where: { id: crop, kind: 'CROP' } }))) throw notFound('Crop');
 }
 
 /** Every farm named on a product must belong to this farmer. */
@@ -107,17 +112,18 @@ const loadFarms = async (farmerId) => (await db.farm.findMany({ where: { farmerI
 // ---- Everything at once, for the phone's offline copy
 
 recordRoutes.get('/snapshot', inTurn(async (req, res) => {
-  const [[shops, purchases, payments], farms, history, help, notices, info] = await Promise.all([
+  const [[shops, purchases, payments], farms, history, help, notices, info, lists] = await Promise.all([
     loadLedger(req.user.id),
     loadFarms(req.user.id),
     db.history.findMany({ where: { farmerId: req.user.id }, orderBy: { createdAt: 'asc' } }),
     db.helpRequest.findMany({ where: { farmerId: req.user.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
     noticesFor(req.user),
     readSettings(),
+    readLists(),
   ]);
   res.json({
     user: userView(req.user), shops, farms, purchases, payments,
-    history: history.map(historyView), help: help.map(helpView), notices, info, takenAt: new Date(),
+    history: history.map(historyView), help: help.map(helpView), notices, info, lists, takenAt: new Date(),
   });
 }));
 
@@ -195,6 +201,7 @@ recordRoutes.get('/farms', inTurn(async (req, res) => {
 
 recordRoutes.post('/farms', async (req, res) => {
   const data = parse(farmSchema, req.body);
+  await knownCrop(data.crop);
   const farmerId = req.user.id;
   const { row, status } = await saveOnce('farm', data.id, farmerId, (tx) => tx.farm.create({ data: { ...data, farmerId } }));
   res.status(status).json({ farm: farmView(row) });
@@ -213,6 +220,7 @@ recordRoutes.put('/farms/:id', async (req, res) => {
   const id = idParam(req, 'Farm');
   const { id: _ignored, ...data } = parse(farmSchema, req.body);
   await ownFarm(id, req.user.id);
+  await knownCrop(data.crop);
   res.json({ farm: farmView(await db.farm.update({ where: { id }, data })) });
 });
 

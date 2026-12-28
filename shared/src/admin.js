@@ -1,6 +1,6 @@
 // What an admin can change for the whole app: the settings and the messages to farmers.
 import { z } from 'zod';
-import { CROPS, LANGUAGES } from './schemas.js';
+import { CATEGORIES, CROPS, LANGUAGES, mobile } from './schemas.js';
 
 const realDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const line = (max) => z.string({ error: 'required' }).trim().max(max, 'tooLong');
@@ -34,3 +34,23 @@ export const noticeSchema = audienceSchema.extend({
 
 /** The language a farmer reads a message in: their own, or the first one that was written. */
 export const noticeLanguage = (texts, language) => [language, ...LANGUAGES].find((code) => texts[code]);
+
+/** What an admin may do. TEAM is the main admin: everything, with the other admins, the activity list and deleting accounts. */
+export const ADMIN_RIGHTS = ['TEAM', 'FARMERS', 'HELP', 'MESSAGES', 'SETTINGS', 'REPORTS'];
+export const mayDo = (admin, ...rights) => ['TEAM', ...rights].some((right) => admin.rights.includes(right));
+export const teamSchema = z.object({
+  name: line(80).min(1, 'required'),
+  mobile,
+  rights: z.array(z.enum(ADMIN_RIGHTS)).min(1, 'chooseOne').transform((list) => (list.includes('TEAM') ? ['TEAM'] : [...new Set(list)])),
+});
+
+/** A product name or a farm crop that the app offers. Without a Hindi or English name the Marathi one is shown. */
+const otherName = line(60).nullish().transform((v) => v || null);
+export const listItemSchema = z.object({
+  kind: z.enum(['PRODUCT', 'CROP']),
+  category: z.enum(CATEGORIES).nullish().transform((v) => v ?? null),
+  mr: line(60).min(1, 'required'),
+  hi: otherName,
+  en: otherName,
+}).refine((item) => (item.kind === 'PRODUCT') === Boolean(item.category), { path: ['category'], error: 'chooseOne' });
+export const itemName = (item, language) => item[language] || item.mr;

@@ -11,7 +11,7 @@ import { request, RequestError } from './api';
 import { dropToken, readToken, saveToken } from './token';
 import { dropPhoto, keepPhoto, photoForm } from './files';
 
-const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], help: [], outbox: [], problems: [], notices: [], hiddenNotices: [], lastSync: null };
+const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], help: [], outbox: [], problems: [], notices: [], hiddenNotices: [], lists: [], lastSync: null };
 
 export const useStore = create(() => ({
   ready: false, language: 'mr', token: null, user: null, signedOut: false, accountDeleted: false,
@@ -23,7 +23,7 @@ export async function start() {
   const [{ kv, ...data }, token] = await Promise.all([local.loadAll(), readToken()]);
   set({
     ...data, token, user: kv.user ?? null, language: kv.language ?? 'mr',
-    problems: kv.problems ?? [], notices: kv.notices ?? [], hiddenNotices: kv.hiddenNotices ?? [],
+    problems: kv.problems ?? [], notices: kv.notices ?? [], hiddenNotices: kv.hiddenNotices ?? [], lists: kv.lists ?? [],
     info: kv.info ?? null, lastSync: kv.lastSync ?? null, ready: true,
   });
   const refresh = () => (get().token ? sync() : loadInfo());
@@ -315,16 +315,17 @@ async function runSync() {
       const snapshot = await request('GET', '/snapshot', { token });
       if (get().token !== token) return;
       if (get().outbox.length) continue; // something was added meanwhile: send it first
-      const { user, shops, farms, purchases, payments, history, help, notices, info, takenAt } = snapshot;
+      const { user, shops, farms, purchases, payments, history, help, notices, info, lists, takenAt } = snapshot;
       // Support may have corrected the farmer's details.
       const language = user.language === get().user.language ? get().language : user.language;
-      set({ user, language, shops, farms, purchases, payments, history, help, notices, lastSync: takenAt, offline: false });
+      set({ user, language, shops, farms, purchases, payments, history, help, notices, lists, lastSync: takenAt, offline: false });
       await local.replaceRecords(snapshot);
       // An entry saved while the copy was being replaced must not be lost from the phone.
       if (get().outbox.length) continue;
       await local.setKv('user', user);
       await local.setKv('language', language);
       await local.setKv('notices', notices);
+      await local.setKv('lists', lists);
       await saveInfo(info);
       await local.setKv('lastSync', takenAt);
       return;

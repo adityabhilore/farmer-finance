@@ -110,7 +110,7 @@ test('admin manages accounts, sees no money, and a reset forces a new password',
   await f.bill((await f.shop()).id, 4321);
   const mobile = newMobile();
   await db.user.create({
-    data: { role: 'ADMIN', name: 'A', mobile, passwordHash: await hashPassword('admin-pass'), village: '', taluka: '', district: '', state: '' },
+    data: { role: 'ADMIN', name: 'A', rights: ['TEAM'], mobile, passwordHash: await hashPassword('admin-pass'), village: '', taluka: '', district: '', state: '' },
   });
   await request(app).post('/api/admin/login').send(f).expect(401);
   await request(app).post('/api/auth/login').send({ mobile, password: 'admin-pass' }).expect(401);

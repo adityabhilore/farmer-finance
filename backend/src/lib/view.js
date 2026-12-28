@@ -6,6 +6,7 @@ export const userView = (u) => ({
   village: u.village, taluka: u.taluka, district: u.district, state: u.state,
   crop: u.crop, language: u.language, mustChangePassword: u.mustChangePassword,
 });
+export const adminView = ({ id, name, mobile, rights, isActive, mustChangePassword, lastSeenAt }) => ({ id, name, mobile, rights, isActive, mustChangePassword, lastSeenAt });
 export const shopView = ({ farmerId, ...shop }) => shop;
 export const farmView = ({ farmerId, ...farm }) => ({ ...farm, areaAcres: farm.areaAcres === null ? null : Number(farm.areaAcres) });
 export const paymentView = ({ farmerId, ...p }) => ({ ...p, paidOn: day(p.paidOn) });

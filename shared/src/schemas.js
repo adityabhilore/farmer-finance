@@ -72,7 +72,7 @@ export const shopSchema = z.object({
 export const farmSchema = z.object({
   id: id.optional(),
   name: text(60),
-  crop: z.enum(FARM_CROPS, { error: 'required' }),
+  crop: z.union([z.enum(FARM_CROPS), z.uuid('required')], { error: 'required' }), // one of the drawn crops, or one that an admin added
   areaAcres: z
     .number({ error: 'badArea' })
     .positive('badArea')

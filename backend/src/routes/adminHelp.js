@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { answerSchema } from '@hishob/shared';
 import { db } from '../lib/db.js';
+import { allow } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
 import { helpView } from '../lib/view.js';
 import { logAction, paging } from './adminContent.js';
@@ -11,7 +12,7 @@ export const adminHelpRoutes = Router();
 const farmer = { select: { id: true, name: true, mobile: true, village: true, district: true, language: true } };
 
 /** The oldest question first while they wait, the newest answer first when they are done. */
-adminHelpRoutes.get('/help', async (req, res) => {
+adminHelpRoutes.get('/help', allow('HELP'), async (req, res) => {
   const { range, numbers } = paging(req);
   const done = req.query.status === 'done';
   const where = { doneAt: done ? { not: null } : null };
@@ -22,9 +23,9 @@ adminHelpRoutes.get('/help', async (req, res) => {
   res.json({ help: rows.map(helpView), ...numbers(total) });
 });
 
-adminHelpRoutes.get('/help/waiting', async (_req, res) => res.json({ waiting: await db.helpRequest.count({ where: { doneAt: null } }) }));
+adminHelpRoutes.get('/help/waiting', allow('HELP'), async (_req, res) => res.json({ waiting: await db.helpRequest.count({ where: { doneAt: null } }) }));
 
-adminHelpRoutes.post('/help/:id/done', async (req, res) => {
+adminHelpRoutes.post('/help/:id/done', allow('HELP'), async (req, res) => {
   const id = idParam(req, 'Question');
   const { answer } = parse(answerSchema, req.body);
   const help = await db.$transaction(async (tx) => {

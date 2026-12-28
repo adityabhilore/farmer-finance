@@ -16,6 +16,6 @@ if (migrate.status) {
 }
 const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
 await client.connect();
-await client.query('TRUNCATE "User", "Shop", "Farm", "ItemShare", "Purchase", "PurchaseItem", "Payment", "History", "Setting", "Notice", "AdminLog", "HelpRequest" CASCADE');
+await client.query('TRUNCATE "User", "Shop", "Farm", "ItemShare", "Purchase", "PurchaseItem", "Payment", "History", "Setting", "Notice", "AdminLog", "HelpRequest", "UsageDay" CASCADE');
 await client.end();
-process.exit(spawnSync(process.execPath, ['--test', 'test/accounts.test.js', 'test/records.test.js', 'test/farms.test.js', 'test/admin.test.js', 'test/help.test.js'], { env, stdio: 'inherit' }).status ?? 1);
+process.exit(spawnSync(process.execPath, ['--test', 'test/accounts.test.js', 'test/records.test.js', 'test/farms.test.js', 'test/admin.test.js', 'test/help.test.js', 'test/team.test.js'], { env, stdio: 'inherit' }).status ?? 1);
