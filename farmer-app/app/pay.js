@@ -29,7 +29,7 @@ function Saved({ amountPaise, before, shop }) {
       <View style={{ backgroundColor: C.white, padding: 24, paddingBottom: insets.bottom + 24, gap: 8 }} accessibilityLiveRegion="polite">
         <T display size={28}>{t('paymentSaved', { amount: formatRupees(amountPaise) })}</T>
         <T size={18} weight="semi">{t('shopLeft', { shop: shop.name, amount: formatRupees(shop.remainingPaise) })}</T>
-        <Button title={t('done')} onPress={() => router.back()} style={{ marginTop: 10 }} />
+        <Button title={t('done')} onPress={() => goBack()} style={{ marginTop: 10 }} />
       </View>
     </View>
   );

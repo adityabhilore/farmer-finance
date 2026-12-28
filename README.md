@@ -69,7 +69,7 @@ This uses the separate database in `TEST_DATABASE_URL` and empties it first. For
 
 ## Package updates
 
-Run `npm audit` before each release, and never `npm audit fix --force`: it installs old versions that break the app. `overrides` in `package.json` moves three packages inside Prisma and Expo to versions without known problems. Remove a line once Prisma or Expo uses that version itself.
+Run `npm audit` before each release, and never `npm audit fix --force`: it installs old versions that break the app. `overrides` in `package.json` moves three packages inside Prisma and Expo to versions without known problems. Remove a line once Prisma or Expo uses that version itself. The warnings about `css-what`, `css-select` and `domutils` come with `react-native-svg`. That code only reads SVG files with style sheets, and the app draws its own pictures, so it never runs.
 
 ## Before real farmers use it
 

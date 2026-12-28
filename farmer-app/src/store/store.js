@@ -29,7 +29,9 @@ export async function start() {
   const refresh = () => (get().token ? sync() : loadInfo());
   AppState.addEventListener('change', (state) => state === 'active' && refresh());
   Network.addNetworkStateListener(({ isConnected }) => isConnected && refresh());
-  setInterval(() => get().outbox.length && !get().signedOut && sync(), 60000);
+  // Weak internet often fails without the phone noticing, so look again. Quickly while the farmer's records are not here at all.
+  setInterval(() => get().token && !get().lastSync && !get().signedOut && sync(), 10000);
+  setInterval(() => (get().outbox.length || get().offline) && !get().signedOut && sync(), 60000);
   refresh();
 }
 
@@ -290,28 +292,32 @@ let running = null;
 /** Sends waiting entries in the order they were made, then refreshes the phone's copy. */
 export function sync() {
   if (!get().ready || !get().token || get().user?.mustChangePassword) return Promise.resolve();
-  running ??= runSync().finally(() => {
+  const started = get().token;
+  running ??= runSync(started).finally(() => {
     running = null;
     set({ syncing: false });
-    const { outbox, offline, signedOut } = get();
-    if (outbox.length && !offline && !signedOut) sync(); // added in the last moments of this run
+    const { token, outbox, offline, signedOut } = get();
+    // Someone else signed in meanwhile, or an entry was added in the last moments of this run.
+    if (token !== started || (outbox.length && !offline && !signedOut)) sync();
   });
   return running;
 }
 
-async function runSync() {
+/** Everything here belongs to the farmer who holds `token`. It stops when they sign out, so nothing of theirs is left on the phone. */
+async function runSync(token) {
   set({ syncing: true });
-  const { token } = get();
+  const left = () => get().token !== token;
   try {
     for (;;) {
       while (get().outbox.length) {
+        if (left()) return; // what waits now can be another farmer's
         const op = get().outbox[0];
         try {
           const form = op.photoUri ? await photoForm(op.photoUri) : undefined;
           await request(op.method, op.path, { token, body: op.body, form, timeout: form ? 90000 : 20000 });
         } catch (error) {
           const refused = error instanceof RequestError && !shouldRetry(error) && error.status !== 401 && error.code !== 'PASSWORD_CHANGE_REQUIRED';
-          if (!refused) throw error;
+          if (!refused || left()) throw error;
           const problems = [...get().problems, { id: Crypto.randomUUID(), code: error.code, label: op.label, name: op.name, amountPaise: op.amountPaise }];
           await local.setKv('problems', problems);
           set({ problems });
@@ -321,24 +327,19 @@ async function runSync() {
         if (op.photoUri) await dropPhoto(op.photoUri).catch(() => {});
       }
       const snapshot = await request('GET', '/snapshot', { token });
-      if (get().token !== token) return;
+      if (left()) return;
       if (get().outbox.length) continue; // something was added meanwhile: send it first
       const { user, shops, farms, purchases, payments, history, help, notices, info, lists, takenAt } = snapshot;
       // Support may have corrected the farmer's details.
       const language = user.language === get().user.language ? get().language : user.language;
-      set({ user, language, shops, farms, purchases, payments, history, help, notices, lists, lastSync: takenAt, offline: false });
-      await local.replaceRecords(snapshot);
+      set({ user, language, shops, farms, purchases, payments, history, help, notices, lists, info, lastSync: takenAt, offline: false });
+      await local.replaceRecords(snapshot, { user, language, notices, lists, info, lastSync: takenAt });
       // An entry saved while the copy was being replaced must not be lost from the phone.
-      if (get().outbox.length) continue;
-      await local.setKv('user', user);
-      await local.setKv('language', language);
-      await local.setKv('notices', notices);
-      await local.setKv('lists', lists);
-      await saveInfo(info);
-      await local.setKv('lastSync', takenAt);
+      if (get().outbox.length && !left()) continue;
       return;
     }
   } catch (error) {
+    if (left()) return;
     if (error.status === 401) set({ signedOut: true });
     else if (error.code === 'PASSWORD_CHANGE_REQUIRED') set((s) => ({ user: { ...s.user, mustChangePassword: true } }));
     else set({ offline: true });

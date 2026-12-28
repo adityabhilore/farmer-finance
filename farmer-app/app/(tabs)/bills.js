@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useLedger } from '../../src/store/store';
+import { useLedger, useStore } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
 import { C } from '../../src/theme';
 import { TabHeader } from '../../src/ui/TabPage';
@@ -11,6 +11,7 @@ export default function Bills() {
   const { t } = useI18n();
   const theme = useTheme();
   const { bills, shops, shopName } = useLedger();
+  const here = useStore((s) => s.lastSync);
   const tab = useLocalSearchParams().tab === 'paid' ? 'paid' : 'pending';
   const [shopId, setShopId] = useState(null);
   const [search, setSearch] = useState('');
@@ -53,12 +54,12 @@ export default function Bills() {
         </TabHeader>
       }
       renderItem={({ item }) => <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}><BillSlip bill={item} shopName={shopName(item.shopId)} /></View>}
-      ListEmptyComponent={
+      ListEmptyComponent={!here ? null : (
         <View style={{ padding: 20, gap: 14 }}>
-          <T size={18}>{t(search ? 'noMatch' : tab === 'paid' ? 'noPaid' : 'noPending')}</T>
+          <T size={18}>{t(search.trim() ? 'noMatch' : tab === 'paid' ? 'noPaid' : 'noPending')}</T>
           {!bills.length ? <Button icon="plus" title={t('addBill')} onPress={() => router.push('/bill/new')} /> : null}
         </View>
-      }
+      )}
     />
   );
 }

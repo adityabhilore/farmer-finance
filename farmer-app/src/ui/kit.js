@@ -287,7 +287,7 @@ export function BillSlip({ bill, shopName, onPress = () => router.push(`/bill/${
         <T size={14} color={C.soft} numberOfLines={1}>{shopName}</T>
         <View style={[styles.between, { marginTop: 2 }]}>
           <StatusTag status={bill.status} />
-          <Money paise={bill.status === 'PAID' ? bill.totalPaise : bill.remainingPaise} size={19} color={bill.status === 'PAID' ? C.ink : C.due} />
+          <Money paise={['PAID', 'CANCELLED'].includes(bill.status) ? bill.totalPaise : bill.remainingPaise} size={19} color={bill.status === 'PAID' ? C.ink : bill.status === 'CANCELLED' ? C.soft : C.due} />
         </View>
         {bill.status === 'PARTIAL' ? (
           <T size={13} color={C.soft} style={{ textAlign: 'right' }}>

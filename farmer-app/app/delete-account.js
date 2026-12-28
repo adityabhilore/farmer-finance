@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
 import { check, deleteAccountSchema, formatRupees } from '@hishob/shared';
 import { deleteAccount, useLedger, useStore } from '../src/store/store';
 import { useI18n } from '../src/i18n';
 import { C } from '../src/theme';
 import { Icon } from '../src/ui/icons';
-import { Button, ErrorText, Field, Page, T } from '../src/ui/kit';
+import { Button, ErrorText, Field, goBack, Page, T } from '../src/ui/kit';
 
 export default function DeleteAccount() {
   const { t, count } = useI18n();
@@ -52,7 +51,7 @@ export default function DeleteAccount() {
       <ErrorText code={errors.form} />
       <View style={{ gap: 12 }}>
         <Button kind="danger" title={t('deleteNow')} onPress={submit} busy={busy} />
-        <Button title={t('keepAccount')} onPress={() => router.back()} />
+        <Button title={t('keepAccount')} onPress={() => goBack()} />
       </View>
     </Page>
   );

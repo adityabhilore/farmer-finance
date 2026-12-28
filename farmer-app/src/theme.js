@@ -43,6 +43,6 @@ export const cropLook = (crop) => (CROP_THEMES[crop] ? crop : 'other');
 export const CROP_CHART = { grape: '#8E1FB0', onion: '#E0408A', pomegranate: '#97101C', sugarcane: '#C07800', other: '#0F7A55' };
 
 // The carbon-copy colours of an Indian shop's bill book.
-export const PAPER = { UNPAID: '#F9CDD5', PARTIAL: '#FCE7A2', PAID: '#D5EDC6' };
+export const PAPER = { UNPAID: '#F9CDD5', PARTIAL: '#FCE7A2', PAID: '#D5EDC6', CANCELLED: '#DDE0DA' };
 
 export const F = { regular: 'Mukta_400Regular', semi: 'Mukta_600SemiBold', bold: 'Mukta_800ExtraBold', display: 'YatraOne_400Regular' };

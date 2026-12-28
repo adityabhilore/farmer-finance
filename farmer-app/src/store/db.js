@@ -51,13 +51,15 @@ export const saveChange = (changes, request) =>
 
 export const removeFromOutbox = (seq) => write((db) => db.runAsync('DELETE FROM outbox WHERE seq = ?', [seq]));
 
-export const setKv = (key, value) =>
-  write((db) => db.runAsync('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', [key, JSON.stringify(value)]));
+const putKv = (db, key, value) => db.runAsync('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', [key, JSON.stringify(value)]);
+export const setKv = (key, value) => write((db) => putKv(db, key, value));
 
-export const replaceRecords = (snapshot) =>
+/** Replaces the phone's copy and what belongs to it, together or not at all. */
+export const replaceRecords = (snapshot, kv) =>
   write(async (db) => {
     await db.runAsync('DELETE FROM records');
     for (const kind of KINDS) for (const row of snapshot[kind] ?? []) await put(db, kind, row);
+    for (const [key, value] of Object.entries(kv)) await putKv(db, key, value);
   });
 
 export const wipe = () =>
