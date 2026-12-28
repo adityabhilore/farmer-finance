@@ -1,4 +1,7 @@
 // Shops, bills, payments, balances and reports. Every query is limited to the signed-in farmer.
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import {
@@ -9,6 +12,7 @@ import { db } from '../lib/db.js';
 import { requireUser } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
 import { photoLink, removePhoto, savePhoto } from '../lib/photos.js';
+import { takeTurns } from '../lib/turns.js';
 import { farmView, historyView, paymentView, purchaseView, shopView } from '../lib/view.js';
 
 export const recordRoutes = Router();
@@ -16,7 +20,8 @@ recordRoutes.use(requireUser('FARMER'));
 
 const ITEMS = { items: { include: { shares: true } } };
 const day = (text) => new Date(`${text}T00:00:00.000Z`);
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BILL_FILE_BYTES, files: 1 } });
+// Files go to the disk while they arrive, so many large PDFs together do not fill the memory.
+const upload = multer({ dest: join(tmpdir(), 'hishob-uploads'), limits: { fileSize: MAX_BILL_FILE_BYTES, files: 1 } });
 
 /** A phone may send the same entry twice after a bad connection. The second one returns the first. */
 async function alreadySaved(model, id, farmerId, include) {
@@ -82,6 +87,9 @@ function checkPayment(payment, purchaseDate, remainingPaise, prefix = '') {
 
 const log = (tx, farmerId, entry) => tx.history.create({ data: { farmerId, ...entry } });
 
+/** For every route that reads all of a farmer's records. */
+const inTurn = takeTurns(8);
+
 async function loadLedger(farmerId) {
   const [shops, purchases, payments] = await Promise.all([
     db.shop.findMany({ where: { farmerId }, orderBy: { createdAt: 'asc' } }),
@@ -97,18 +105,18 @@ const loadFarms = async (farmerId) => (await db.farm.findMany({ where: { farmerI
 
 // ---- Everything at once, for the phone's offline copy
 
-recordRoutes.get('/snapshot', async (req, res) => {
+recordRoutes.get('/snapshot', inTurn(async (req, res) => {
   const [[shops, purchases, payments], farms, history] = await Promise.all([
     loadLedger(req.user.id),
     loadFarms(req.user.id),
     db.history.findMany({ where: { farmerId: req.user.id }, orderBy: { createdAt: 'asc' } }),
   ]);
   res.json({ shops, farms, purchases, payments, history: history.map(historyView), takenAt: new Date() });
-});
+}));
 
 // ---- Shops
 
-recordRoutes.get('/shops', async (req, res) => res.json({ shops: shopSummaries(...(await loadLedger(req.user.id))) }));
+recordRoutes.get('/shops', inTurn(async (req, res) => res.json({ shops: shopSummaries(...(await loadLedger(req.user.id))) })));
 
 recordRoutes.post('/shops', async (req, res) => {
   const data = parse(shopSchema, req.body);
@@ -117,13 +125,13 @@ recordRoutes.post('/shops', async (req, res) => {
   res.status(status).json({ shop: shopView(row) });
 });
 
-recordRoutes.get('/shops/:id', async (req, res) => {
+recordRoutes.get('/shops/:id', inTurn(async (req, res) => {
   const id = idParam(req, 'Shop');
   const [shops, purchases, payments] = await loadLedger(req.user.id);
   const shop = shopSummaries(shops.filter((s) => s.id === id), purchases, payments)[0];
   if (!shop) throw notFound('Shop');
   res.json({ shop, purchases: withBalances(purchases.filter((p) => p.shopId === id), payments) });
-});
+}));
 
 recordRoutes.put('/shops/:id', async (req, res) => {
   const id = idParam(req, 'Shop');
@@ -132,14 +140,14 @@ recordRoutes.put('/shops/:id', async (req, res) => {
   res.json({ shop: shopView(await db.shop.update({ where: { id }, data })) });
 });
 
-recordRoutes.post('/shops/:id/archive', async (req, res) => {
+recordRoutes.post('/shops/:id/archive', inTurn(async (req, res) => {
   const id = idParam(req, 'Shop');
   await ownShop(db, id, req.user.id);
   const [shops, purchases, payments] = await loadLedger(req.user.id);
   const { remainingPaise } = shopSummaries(shops.filter((s) => s.id === id), purchases, payments)[0];
   if (remainingPaise > 0) throw new ApiError(409, 'SHOP_HAS_DUES', 'Clear what you owe this shop before hiding it.');
   res.json({ shop: shopView(await db.shop.update({ where: { id }, data: { archivedAt: new Date() } })) });
-});
+}));
 
 recordRoutes.post('/shops/:id/restore', async (req, res) => {
   const id = idParam(req, 'Shop');
@@ -155,14 +163,14 @@ async function ownFarm(id, farmerId) {
   return farm;
 }
 
-recordRoutes.get('/farms', async (req, res) => {
+recordRoutes.get('/farms', inTurn(async (req, res) => {
   const [farms, [, purchases]] = await Promise.all([loadFarms(req.user.id), loadLedger(req.user.id)]);
   const total = (farm) => {
     const { spentPaise, perAcrePaise } = farmReport(farm, '', purchases);
     return { ...farm, spentPaise, perAcrePaise };
   };
   res.json({ farms: farms.map(total) });
-});
+}));
 
 recordRoutes.post('/farms', async (req, res) => {
   const data = parse(farmSchema, req.body);
@@ -171,14 +179,14 @@ recordRoutes.post('/farms', async (req, res) => {
   res.status(status).json({ farm: farmView(row) });
 });
 
-recordRoutes.get('/farms/:id', async (req, res) => {
+recordRoutes.get('/farms/:id', inTurn(async (req, res) => {
   const farm = farmView(await ownFarm(idParam(req, 'Farm'), req.user.id));
   const [, purchases] = await loadLedger(req.user.id);
   let prefix = '';
   if (req.query.year !== undefined) prefix = String(numberQuery(req, 'year', null, 2000, 2100));
   if (prefix && req.query.month !== undefined) prefix += `-${String(numberQuery(req, 'month', null, 1, 12)).padStart(2, '0')}`;
   res.json({ farm, report: farmReport(farm, prefix, purchases) });
-});
+}));
 
 recordRoutes.put('/farms/:id', async (req, res) => {
   const id = idParam(req, 'Farm');
@@ -197,7 +205,7 @@ for (const [action, archived] of [['archive', true], ['restore', false]]) {
 
 // ---- Bills
 
-recordRoutes.get('/purchases', async (req, res) => {
+recordRoutes.get('/purchases', inTurn(async (req, res) => {
   const [, purchases, payments] = await loadLedger(req.user.id);
   const { status, shopId } = req.query;
   let bills = withBalances(purchases, payments);
@@ -205,7 +213,7 @@ recordRoutes.get('/purchases', async (req, res) => {
   if (status === 'pending') bills = bills.filter((b) => b.status !== 'PAID');
   if (shopId) bills = bills.filter((b) => b.shopId === shopId);
   res.json({ purchases: bills });
-});
+}));
 
 recordRoutes.post('/purchases', async (req, res) => {
   const { items, payment, ...data } = parse(purchaseSchema, req.body);
@@ -342,8 +350,13 @@ recordRoutes.post('/purchases/:id/photo', upload.single('photo'), async (req, re
   const id = idParam(req, 'Bill');
   const farmerId = req.user.id;
   if (!req.file) throw new ApiError(400, 'BAD_PHOTO', 'Choose a bill photo or PDF.');
-  if (!(await db.purchase.findFirst({ where: { id, farmerId } }))) throw notFound('Bill');
-  const photoKey = await savePhoto(req.file.buffer);
+  let photoKey;
+  try {
+    if (!(await db.purchase.findFirst({ where: { id, farmerId } }))) throw notFound('Bill');
+    photoKey = await savePhoto(req.file.path);
+  } finally {
+    await rm(req.file.path, { force: true });
+  }
   const [purchase, oldKey] = await db.$transaction(async (tx) => {
     const { bill } = await lockBill(tx, id, farmerId);
     await log(tx, farmerId, {
@@ -412,10 +425,10 @@ recordRoutes.post('/payments/:id/void', async (req, res) => {
 
 // ---- Dashboard and reports
 
-recordRoutes.get('/dashboard', async (req, res) => {
+recordRoutes.get('/dashboard', inTurn(async (req, res) => {
   const ledger = await loadLedger(req.user.id);
   res.json({ dashboard: dashboard(...ledger), shops: shopSummaries(...ledger) });
-});
+}));
 
 function numberQuery(req, name, fallback, min, max) {
   const value = req.query[name] === undefined ? fallback : Number(req.query[name]);
@@ -424,13 +437,13 @@ function numberQuery(req, name, fallback, min, max) {
   }
   return value;
 }
-recordRoutes.get('/reports/monthly', async (req, res) => {
+recordRoutes.get('/reports/monthly', inTurn(async (req, res) => {
   const [y, m] = todayIST().split('-').map(Number);
   const year = numberQuery(req, 'year', y, 2000, 2100);
   const month = numberQuery(req, 'month', m, 1, 12);
   res.json({ report: monthlyReport(year, month, ...(await loadLedger(req.user.id)), await loadFarms(req.user.id)) });
-});
-recordRoutes.get('/reports/yearly', async (req, res) => {
+}));
+recordRoutes.get('/reports/yearly', inTurn(async (req, res) => {
   const year = numberQuery(req, 'year', Number(todayIST().slice(0, 4)), 2000, 2100);
   res.json({ report: yearlyReport(year, ...(await loadLedger(req.user.id)), await loadFarms(req.user.id)) });
-});
+}));

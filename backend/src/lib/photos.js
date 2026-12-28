@@ -1,4 +1,5 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { copyFile, mkdir, open, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,21 +22,33 @@ export function detectFormat(buffer) {
   return null;
 }
 
-export async function savePhoto(buffer) {
-  const format = detectFormat(buffer);
+async function firstBytes(path) {
+  const file = await open(path);
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(12), 0, 12, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await file.close();
+  }
+}
+
+/** Keeps the file at this path as a bill photo or PDF. The caller removes the file it gave. */
+export async function savePhoto(path) {
+  const format = detectFormat(await firstBytes(path));
   if (!format) throw new ApiError(400, 'BAD_PHOTO', 'Use a JPG, PNG, WebP or PDF file.');
   if (!config.cloudinary) {
     const name = `${randomUUID()}.${format}`;
     await mkdir(uploadDir, { recursive: true });
-    await writeFile(join(uploadDir, name), buffer);
+    await copyFile(path, join(uploadDir, name));
     return `local:${name}`;
   }
   const result = await new Promise((resolve, reject) => {
     // "authenticated" files cannot be opened without a signed link.
-    cloudinary.uploader
-      .upload_stream({ type: 'authenticated', folder: 'hishob/bills', resource_type: 'image' }, (error, r) =>
-        error ? reject(new ApiError(502, 'PHOTO_FAILED', 'The bill photo could not be saved. Try again.')) : resolve(r))
-      .end(buffer);
+    const to = cloudinary.uploader.upload_stream(
+      { type: 'authenticated', folder: 'hishob/bills', resource_type: 'image' },
+      (error, r) => (error ? reject(new ApiError(502, 'PHOTO_FAILED', 'The bill photo could not be saved. Try again.')) : resolve(r)),
+    );
+    createReadStream(path).on('error', reject).pipe(to);
   });
   return `cloudinary:${result.public_id}.${result.format}`;
 }

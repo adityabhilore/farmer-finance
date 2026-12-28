@@ -51,7 +51,7 @@ To open the app on a phone, connect it to the same Wi-Fi and allow Node.js throu
 - **A farmer can delete the whole account,** in the app or on the website. With their password, this deletes every record and bill photo for good.
 - **Offline first.** Entries are saved on the phone, then sent in order when there is internet. Every entry has its own id, so sending it twice saves it once, even when both copies arrive together.
 - **Privacy.** The API only returns a farmer's records to that farmer. Admins see account details and counts, never shops, bills or amounts.
-- **Many farmers at once.** Passwords are checked beside the main thread, requests wait for a free database connection (up to 20 per server), and a lost connection fails one request, not the server. Tested with 100 farmers at the same moment on one computer.
+- **Many farmers at once.** Passwords are checked beside the main thread, requests wait for a free database connection (up to 20 per server), and a lost connection fails one request, not the server. Reading all of a farmer's records is done for 8 farmers at a time and uploads go to the disk, so memory stays near 200 MB. Tested on one computer with 500 farmers in normal use and 1000 opening the app in the same second.
 
 ## Tests
 
