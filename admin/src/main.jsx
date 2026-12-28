@@ -1,9 +1,12 @@
-import { lazy, StrictMode, Suspense, useRef, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { api, token } from './api.js';
+import { useLoad } from './useLoad.js';
 import { Overview } from './Overview.jsx';
 import { Farmer, Farmers } from './Farmers.jsx';
+import { AddFarmer } from './FarmerForm.jsx';
+import { Help } from './Help.jsx';
 import { Messages, NewMessage } from './Messages.jsx';
 import { Settings } from './Settings.jsx';
 import { Activity } from './Activity.jsx';
@@ -46,17 +49,17 @@ function SignIn({ onDone }) {
   );
 }
 
-const PAGES = [['/', 'Overview', 'overview'], ['/farmers', 'Farmers', 'farmers'], ['/messages', 'Messages', 'messages'], ['/settings', 'App settings', 'settings'], ['/activity', 'Activity', 'activity']];
+const PAGES = [['/', 'Overview', 'overview'], ['/farmers', 'Farmers', 'farmers'], ['/help', 'Help requests', 'help'], ['/messages', 'Messages', 'messages'], ['/settings', 'App settings', 'settings'], ['/activity', 'Activity', 'activity']];
 
-function Menu({ onSignOut, onPick }) {
+function Menu({ waiting, onSignOut, onPick }) {
   const row = 'flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-lg font-semibold';
   return (
     <div className="flex h-full">
-      <div className="flex w-56 flex-col bg-pola p-3 text-white">
+      <div className="flex w-60 flex-col bg-pola p-3 text-white">
         <Link to="/" onClick={onPick} className="mb-5 px-4 pt-3 font-sign text-lg leading-tight"><span lang="mr" className="block text-4xl text-amount">हिशोब</span>Hishob admin</Link>
         <nav aria-label="Main" className="space-y-1">
           {PAGES.map(([to, name, icon]) => (
-            <NavLink key={to} to={to} end={to === '/'} onClick={onPick} className={({ isActive }) => `${row} ${isActive ? 'bg-sun text-ink' : 'hover:bg-night'}`}><Icon name={icon} />{name}</NavLink>
+            <NavLink key={to} to={to} end={to === '/'} onClick={onPick} className={({ isActive }) => `${row} ${isActive ? 'bg-sun text-ink' : 'hover:bg-night'}`}><Icon name={icon} />{name}{to === '/help' && waiting > 0 && <span className="ml-auto min-w-7 rounded-full bg-gulal px-2 text-center text-base text-white">{waiting}<span className="sr-only"> waiting</span></span>}</NavLink>
           ))}
         </nav>
         <button onClick={onSignOut} className={`${row} mt-auto hover:bg-night`}><Icon name="out" />Sign out</button>
@@ -68,13 +71,24 @@ function Menu({ onSignOut, onPick }) {
 
 function App() {
   const [signedIn, setSignedIn] = useState(Boolean(token.get()));
-  const drawer = useRef(null); // the menu on small screens
   if (!signedIn) return <SignIn onDone={() => setSignedIn(true)} />;
-  const signOut = () => { token.set(null); setSignedIn(false); };
+  return <Panel signOut={() => { token.set(null); setSignedIn(false); }} />;
+}
+
+function Panel({ signOut }) {
+  const drawer = useRef(null); // the menu on small screens
+  // How many questions wait. Looked up again every minute, and when one is answered.
+  const [round, setRound] = useState(0);
+  const countAgain = () => setRound((n) => n + 1);
+  const waiting = useLoad(`/help/waiting?round=${round}`).data?.waiting;
+  useEffect(() => {
+    const timer = setInterval(() => !document.hidden && countAgain(), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const close = () => drawer.current.close();
   return (
     <div className="lg:flex">
-      <div className="sticky top-0 hidden h-dvh shrink-0 lg:block"><Menu onSignOut={signOut} /></div>
+      <div className="sticky top-0 hidden h-dvh shrink-0 lg:block"><Menu waiting={waiting} onSignOut={signOut} /></div>
       <header className="sticky top-0 z-10 lg:hidden">
         <div className="flex items-center gap-3 bg-pola px-3 py-2 text-white">
           <button onClick={() => drawer.current.showModal()} aria-label="Open menu" className="grid size-11 place-items-center rounded-lg hover:bg-night"><Icon name="menu" size={26} /></button>
@@ -83,13 +97,15 @@ function App() {
         <div aria-hidden className="cloth-edge" />
       </header>
       <dialog ref={drawer} aria-label="Menu" onClick={(e) => e.target === drawer.current && close()} className="m-0 h-dvh max-h-none bg-transparent backdrop:bg-ink/60">
-        <Menu onSignOut={signOut} onPick={close} />
+        <Menu waiting={waiting} onSignOut={signOut} onPick={close} />
         <button onClick={close} aria-label="Close menu" className="absolute top-3 right-4 grid size-11 place-items-center rounded-lg text-white hover:bg-night"><Icon name="close" size={26} /></button>
       </dialog>
       <main className="mx-auto w-full max-w-6xl min-w-0 px-5 py-8 lg:px-10">
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/farmers" element={<Farmers />} />
+          <Route path="/farmers/new" element={<AddFarmer />} />
+          <Route path="/help" element={<Help onChange={countAgain} />} />
           <Route path="/farmers/:id" element={<Farmer />} />
           <Route path="/messages" element={<Messages />} />
           <Route path="/messages/new" element={<NewMessage />} />

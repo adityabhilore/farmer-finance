@@ -30,9 +30,10 @@ export default function Root() {
   const target = !user
     ? OPEN_PAGES.includes(path) ? null : '/'
     : user.mustChangePassword
-      ? path === '/new-password' ? null : '/new-password'
+      ? ['/new-password', '/privacy'].includes(path) ? null : '/new-password'
       : ['/', '/register'].includes(path) ? '/home' : null;
-  useEffect(() => { if (loaded && target) router.replace(target); }, [loaded, target, router]);
+  // `path` is here on purpose: another page can open at the same moment, and the farmer must still end up at the target.
+  useEffect(() => { if (loaded && target) router.replace(target); }, [loaded, target, path, router]);
 
   if (!loaded) return null;
   return (

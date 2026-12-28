@@ -2,11 +2,15 @@
 import { Router } from 'express';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
+import { deleteFarmerSchema, farmerSchema } from '@hishob/shared';
 import { db } from '../lib/db.js';
+import { removeAccount } from '../lib/account.js';
 import { requireUser } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
+import { helpView } from '../lib/view.js';
 import { live, readSettings } from '../lib/content.js';
-import { hashPassword, loginLimits, signIn } from './auth.js';
+import { hashPassword, loginLimits, mobileIsFree, signIn } from './auth.js';
+import { adminHelpRoutes } from './adminHelp.js';
 import { adminContentRoutes, latestActions, logAction, paging } from './adminContent.js';
 
 export const adminRoutes = Router();
@@ -17,6 +21,7 @@ adminRoutes.post('/login', ...loginLimits, async (req, res) => {
 });
 adminRoutes.use(requireUser('ADMIN'));
 adminRoutes.use(adminContentRoutes);
+adminRoutes.use(adminHelpRoutes);
 
 const FARMER = { role: 'FARMER' };
 const account = {
@@ -24,9 +29,11 @@ const account = {
   crop: true, language: true, isActive: true, mustChangePassword: true, lastSeenAt: true, createdAt: true,
 };
 
+const monthBack = () => new Date(Date.now() - 30 * 86400_000);
+
 adminRoutes.get('/overview', async (_req, res) => {
-  const monthAgo = new Date(Date.now() - 30 * 86400_000);
-  const [farmers, active, joined, paused, bills, districts, crops, languages, settings, liveNotices, actions] = await Promise.all([
+  const monthAgo = monthBack();
+  const [farmers, active, joined, paused, bills, districts, crops, languages, settings, liveNotices, waitingHelp, actions] = await Promise.all([
     db.user.count({ where: FARMER }),
     db.user.count({ where: { ...FARMER, lastSeenAt: { gte: monthAgo } } }),
     db.user.count({ where: { ...FARMER, createdAt: { gte: monthAgo } } }),
@@ -37,13 +44,14 @@ adminRoutes.get('/overview', async (_req, res) => {
     db.user.groupBy({ by: ['language'], where: FARMER, _count: true }),
     readSettings(),
     db.notice.count({ where: live() }),
+    db.helpRequest.count({ where: { doneAt: null } }),
     latestActions(),
   ]);
   const plain = (rows) => rows.map(({ _count, ...r }) => ({ ...r, farmers: _count })).sort((a, b) => b.farmers - a.farmers);
   res.json({
     farmers, active, joined, paused, bills,
     districts: plain(districts), crops: plain(crops), languages: plain(languages),
-    settings, liveNotices, actions,
+    settings, liveNotices, waitingHelp, actions,
   });
 });
 
@@ -60,6 +68,7 @@ adminRoutes.get('/farmers', async (req, res) => {
     ...(district && { district }),
     ...(status === 'paused' && { isActive: false }),
     ...(status === 'active' && { isActive: true }),
+    ...(status === 'quiet' && { AND: { OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: monthBack() } }] } }), // also those who never opened it
   };
   const [total, farmers] = await Promise.all([
     db.user.count({ where }),
@@ -73,7 +82,56 @@ async function farmer(req) {
   if (!found) throw notFound('Farmer');
   return found;
 }
-adminRoutes.get('/farmers/:id', async (req, res) => res.json({ farmer: await farmer(req) }));
+adminRoutes.get('/farmers/:id', async (req, res) => {
+  const found = await farmer(req);
+  const help = await db.helpRequest.findMany({ where: { farmerId: found.id }, orderBy: { createdAt: 'desc' }, take: 20 });
+  res.json({ farmer: found, help: help.map(helpView) });
+});
+
+/** A password to read out. It opens nothing except the page where the farmer chooses their own. */
+const temporary = () => String(randomInt(10_000_000, 100_000_000));
+/** What support did, for the farmer to see in the app. */
+const tellFarmer = (tx, farmerId, action, changes = {}) => tx.history.create({ data: { farmerId, entity: 'ACCOUNT', entityId: farmerId, action, ...changes } });
+
+adminRoutes.post('/farmers', async (req, res) => {
+  const details = parse(farmerSchema, req.body);
+  await mobileIsFree(details.mobile);
+  const temporaryPassword = temporary();
+  const passwordHash = await hashPassword(temporaryPassword);
+  const added = await db.$transaction(async (tx) => {
+    const row = await tx.user.create({ data: { ...details, passwordHash, mustChangePassword: true }, select: account });
+    await tellFarmer(tx, row.id, 'ADDED');
+    await logAction(tx, req, 'ACCOUNT_ADDED', { farmerId: row.id });
+    return row;
+  });
+  res.status(201).json({ farmer: added, temporaryPassword });
+});
+
+adminRoutes.put('/farmers/:id', async (req, res) => {
+  const old = await farmer(req);
+  const details = parse(farmerSchema, req.body);
+  const changed = Object.keys(details).filter((key) => details[key] !== old[key]);
+  if (!changed.length) return res.json({ farmer: old });
+  if (changed.includes('mobile')) await mobileIsFree(details.mobile);
+  const only = (row) => Object.fromEntries(changed.map((key) => [key, row[key]]));
+  const updated = await db.$transaction(async (tx) => {
+    const row = await tx.user.update({ where: { id: old.id }, data: details, select: account });
+    await tellFarmer(tx, old.id, 'DETAILS_CHANGED', { before: only(old), after: only(details) });
+    await logAction(tx, req, 'DETAILS_CHANGED', { farmerId: old.id, details: changed }); // which ones, never what they say
+    return row;
+  });
+  res.json({ farmer: updated });
+});
+
+/** Only when the farmer asks. The mobile number is sent again, so the wrong farmer is not deleted by a slip. */
+adminRoutes.post('/farmers/:id/delete', async (req, res) => {
+  const { id, mobile } = await farmer(req);
+  if (parse(deleteFarmerSchema, req.body).mobile !== mobile) {
+    throw new ApiError(400, 'INVALID', 'This is not the mobile number of this farmer.', { mobile: 'otherMobile' });
+  }
+  await removeAccount(id, (tx) => logAction(tx, req, 'ACCOUNT_DELETED'));
+  res.json({ deleted: true });
+});
 
 adminRoutes.post('/farmers/:id/status', async (req, res) => {
   const { id } = await farmer(req);
@@ -89,7 +147,7 @@ adminRoutes.post('/farmers/:id/status', async (req, res) => {
 // history and must choose a new password before any record opens.
 adminRoutes.post('/farmers/:id/reset-password', async (req, res) => {
   const { id } = await farmer(req);
-  const temporaryPassword = String(randomInt(10_000_000, 100_000_000));
+  const temporaryPassword = temporary();
   await db.$transaction([
     db.user.update({
       where: { id },
@@ -97,7 +155,7 @@ adminRoutes.post('/farmers/:id/reset-password', async (req, res) => {
         passwordHash: await hashPassword(temporaryPassword), mustChangePassword: true, tokenVersion: { increment: 1 },
       },
     }),
-    db.history.create({ data: { farmerId: id, entity: 'ACCOUNT', entityId: id, action: 'PASSWORD_RESET' } }),
+    tellFarmer(db, id, 'PASSWORD_RESET'),
     logAction(db, req, 'PASSWORD_RESET', { farmerId: id }),
   ]);
   res.json({ temporaryPassword });

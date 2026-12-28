@@ -7,10 +7,15 @@ import { day, Pager, Problem, time } from './ui.jsx';
 
 const Farmer = ({ of }) => (of ? <Link to={`/farmers/${of.id}`} className="link">{of.name}</Link> : 'a farmer whose account is now deleted');
 const title = (notice) => notice && notice.texts[noticeLanguage(notice.texts, 'mr')].title;
+const DETAIL_NAMES = { name: 'name', mobile: 'mobile number', village: 'village', taluka: 'taluka', district: 'district', state: 'state', crop: 'main crop', language: 'language' };
 const WORDS = {
   SIGNED_IN: () => 'signed in',
   ACCOUNT_PAUSED: (a) => <>paused the account of <Farmer of={a.farmer} /></>,
   ACCOUNT_RESUMED: (a) => <>turned on the account of <Farmer of={a.farmer} /></>,
+  ACCOUNT_ADDED: (a) => <>added <Farmer of={a.farmer} /></>,
+  ACCOUNT_DELETED: () => 'deleted the account of a farmer who asked for it',
+  DETAILS_CHANGED: (a) => <>corrected the {a.details.map((key) => DETAIL_NAMES[key]).join(', ')} of <Farmer of={a.farmer} /></>,
+  HELP_DONE: (a) => <>finished a help request from <Farmer of={a.farmer} /></>,
   PASSWORD_RESET: (a) => <>reset the password of <Farmer of={a.farmer} /></>,
   MESSAGE_SENT: (a) => <>sent the message <b>{title(a.notice)}</b></>,
   MESSAGE_STOPPED: (a) => <>stopped the message <b>{title(a.notice)}</b></>,

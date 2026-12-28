@@ -28,13 +28,13 @@ function write(work) {
   return run;
 }
 
-const KINDS = ['shops', 'farms', 'purchases', 'payments', 'history'];
+const KINDS = ['shops', 'farms', 'purchases', 'payments', 'history', 'help'];
 const put = (db, kind, row) =>
   db.runAsync('INSERT OR REPLACE INTO records (kind, id, json) VALUES (?, ?, ?)', [kind, row.id, JSON.stringify(row)]);
 
 export async function loadAll() {
   const db = await open();
-  const data = { shops: [], farms: [], purchases: [], payments: [], history: [] };
+  const data = { shops: [], farms: [], purchases: [], payments: [], history: [], help: [] };
   for (const r of await db.getAllAsync('SELECT kind, json FROM records')) data[r.kind]?.push(JSON.parse(r.json));
   const outbox = (await db.getAllAsync('SELECT seq, json FROM outbox ORDER BY seq')).map((r) => ({ seq: r.seq, ...JSON.parse(r.json) }));
   const kv = Object.fromEntries((await db.getAllAsync('SELECT key, value FROM kv')).map((r) => [r.key, JSON.parse(r.value)]));

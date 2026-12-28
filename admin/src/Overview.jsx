@@ -36,19 +36,25 @@ function Share({ title, rows, by, total }) {
   );
 }
 
-/** What an admin still has to do before the app is ready for farmers. */
-function ToDo({ settings }) {
+/** What is waiting for an admin. */
+function ToDo({ settings, waitingHelp }) {
   const missing = POLICY_FIELDS.filter((key) => !settings[key]).map((key) => SETTING_NAMES[key].toLowerCase());
   const work = [
     !settings.supportPhone && 'Farmers see no call button, because there is no support phone number.',
     missing.length > 0 && `The privacy policy is still a draft. Missing: ${missing.join(', ')}.`,
   ].filter(Boolean);
-  if (!work.length) return null;
+  if (!work.length && !waitingHelp) return null;
   return (
     <section className="max-w-3xl border-l-8 border-sun bg-white p-5">
       <h2 className="text-2xl">Still to do</h2>
-      <ul className="mt-1 mb-4 list-disc space-y-1 pl-5">{work.map((line) => <li key={line}>{line}</li>)}</ul>
-      <Link to="/settings" className="btn btn-main">Open app settings</Link>
+      <ul className="mt-1 mb-4 list-disc space-y-1 pl-5">
+        {waitingHelp > 0 && <li>{waitingHelp === 1 ? '1 question from a farmer is' : `${waitingHelp} questions from farmers are`} waiting for an answer.</li>}
+        {work.map((line) => <li key={line}>{line}</li>)}
+      </ul>
+      <div className="flex flex-wrap gap-3">
+        {waitingHelp > 0 && <Link to="/help" className="btn btn-main">Open help requests</Link>}
+        {work.length > 0 && <Link to="/settings" className={`btn ${waitingHelp ? '' : 'btn-main'}`}>Open app settings</Link>}
+      </div>
     </section>
   );
 }
@@ -73,7 +79,7 @@ export function Overview() {
           <Link to="/messages" className="link">Open messages</Link>
         </p>
       </section>
-      <ToDo settings={data.settings} />
+      <ToDo {...data} />
       <section>
         <h2 className="text-2xl">Where they farm</h2>
         <p className="mb-3 text-soft">Each field is a district. A bigger field has more farmers.</p>

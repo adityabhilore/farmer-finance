@@ -65,6 +65,7 @@ model User {
   purchases Purchase[]
   payments  Payment[]
   history   History[]
+  help      HelpRequest[]
 
   adminActions AdminLog[] @relation("admin")
   actionsOnMe  AdminLog[] @relation("farmer")
@@ -200,6 +201,22 @@ model History {
 
   @@index([farmerId, createdAt])
   @@index([purchaseId])
+}
+
+/// A question from a farmer to support. It is waiting until doneAt is set.
+model HelpRequest {
+  id        String    @id @default(uuid()) @db.Uuid
+  farmerId  String    @db.Uuid
+  topic     String
+  text      String?
+  answer    String?
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  farmer User @relation(fields: [farmerId], references: [id])
+
+  @@index([farmerId])
+  @@index([doneAt, createdAt])
 }
 
 /// What an admin fills in for the whole app. The keys are in shared/src/admin.js.
