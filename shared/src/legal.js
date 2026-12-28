@@ -1,13 +1,7 @@
 // The privacy policy and the words for deleting an account. The app and the website both show these, so they always match.
 // Every text is [English, मराठी, हिन्दी].
 
-/** Fill these in before real farmers use Hishob. While one is empty, the pages say they are a draft. */
-export const POLICY_DETAILS = {
-  owner: '', // your name or company name
-  contact: '', // a public phone number or email address
-  updated: '', // the date of this policy, for example 1 Feb 2027
-  backupDays: '', // how many days database backups are kept
-};
+// Shown while an admin has not filled in that detail in App settings.
 const EMPTY = {
   owner: ['[name of the owner or company]', '[मालकाचे किंवा कंपनीचे नाव]', '[मालिक या कंपनी का नाम]'],
   contact: ['[phone number or email]', '[फोन नंबर किंवा ईमेल]', '[फोन नंबर या ईमेल]'],
@@ -157,9 +151,10 @@ const DRAFT = [
   'यह कच्चा मसौदा है. [ ] वाले हिस्से अभी भरे नहीं गए हैं.',
 ];
 
-/** The policy in one language: { title, draft, intro, sections: [{ title, points }] }. `draft` is null once every detail is filled in. */
-export function privacyPolicy(language, details = POLICY_DETAILS) {
+/** The policy in one language, with the details from App settings: { title, draft, intro, sections: [{ title, points }] }. `draft` is null once every detail is filled in. */
+export function privacyPolicy(language, settings) {
   const column = COLUMN[language] ?? 0;
+  const details = { ...settings, updated: settings?.updated?.split('-').reverse().join('/') }; // 2027-02-01 reads as 01/02/2027
   const say = (text) => text[column].replace(/\{(\w+)\}/g, (_, name) => details[name] || EMPTY[name][column]);
   return {
     title: say(SHARED_TEXT.privacyPolicy),

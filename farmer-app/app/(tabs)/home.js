@@ -10,6 +10,7 @@ import { LandMap } from '../../src/ui/land';
 import { Bullock, Toran, Zigzag } from '../../src/ui/pola';
 import { FarmScene } from '../../src/ui/scene';
 import { Icon } from '../../src/ui/icons';
+import { Message } from '../../src/ui/Message';
 import { SyncNote } from '../../src/ui/SyncNote';
 import { BigMoney, BillSlip, Button, Heading, IconButton, Money, PaidBar, styles, T, useTheme } from '../../src/ui/kit';
 
@@ -104,6 +105,7 @@ export default function Home() {
       <Zigzag color={POLA.sun} style={{ marginTop: -1 }} />
 
       <View style={{ padding: 20, paddingTop: 14, gap: 30 }}>
+        <Message />
         <SyncNote />
         {!bills.length && !lastSync ? (
           syncing ? <T display size={24}>{t('gettingRecords')}</T> : myFarms

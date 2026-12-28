@@ -5,6 +5,7 @@ import multer from 'multer';
 import { config } from './config.js';
 import { db } from './lib/db.js';
 import { ApiError } from './lib/errors.js';
+import { readSettings } from './lib/content.js';
 import { localPhotoPath } from './lib/photos.js';
 import { authRoutes } from './routes/auth.js';
 import { recordRoutes } from './routes/records.js';
@@ -21,6 +22,8 @@ app.get('/api/health', async (_req, res) => {
   await db.$queryRaw`SELECT 1`;
   res.json({ ok: true });
 });
+// Open to everyone: the support number, and the details in the privacy policy.
+app.get('/api/app-info', async (_req, res) => res.json({ info: await readSettings() }));
 app.get('/api/files/:token', (req, res) => {
   const { root, name } = localPhotoPath(req.params.token);
   res.set({ 'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'private, max-age=600' });

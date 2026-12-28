@@ -64,5 +64,5 @@ export const wipe = () =>
   write(async (db) => {
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM outbox');
-    await db.runAsync("DELETE FROM kv WHERE key <> 'language'");
+    await db.runAsync("DELETE FROM kv WHERE key NOT IN ('language', 'info')");
   });

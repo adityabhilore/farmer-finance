@@ -1,5 +1,8 @@
 import { Link } from 'react-router';
 import { useLoad } from './useLoad.js';
+import { Actions } from './Activity.jsx';
+import { POLICY_FIELDS, SETTING_NAMES } from './Settings.jsx';
+import { farmers, NAMES, Problem } from './ui.jsx';
 
 /** Splits a rectangle into plots whose areas match the values, largest first. */
 function plots(rows, x = 0, y = 0, w = 100, h = 100) {
@@ -16,7 +19,6 @@ function plots(rows, x = 0, y = 0, w = 100, h = 100) {
     : [...plots(rows.slice(0, cut), x, y, w, h * share), ...plots(rows.slice(cut), x, y + h * share, w, h * (1 - share))];
 }
 const FIELDS = [['#2f6630', 8], ['#4d7a2c', 82], ['#3b6b4a', 38], ['#5d6f24', 120], ['#2d6b55', 64]];
-const NAMES = { grape: 'Grapes', onion: 'Onion', pomegranate: 'Pomegranate', sugarcane: 'Sugarcane', mr: 'Marathi', hi: 'Hindi', en: 'English' };
 
 function Share({ title, rows, by, total }) {
   return (
@@ -26,7 +28,7 @@ function Share({ title, rows, by, total }) {
         {rows.map((r) => (
           <li key={r[by]}>
             <div className="flex justify-between"><span>{NAMES[r[by]] ?? r[by]}</span><b>{r.farmers}</b></div>
-            <div className="mt-1 h-2 rounded-full bg-paid" style={{ width: `${(r.farmers / total) * 100}%` }} />
+            <div className="mt-1 h-2 rounded-full bg-pola" style={{ width: `${(r.farmers / total) * 100}%` }} />
           </li>
         ))}
       </ul>
@@ -34,9 +36,26 @@ function Share({ title, rows, by, total }) {
   );
 }
 
+/** What an admin still has to do before the app is ready for farmers. */
+function ToDo({ settings }) {
+  const missing = POLICY_FIELDS.filter((key) => !settings[key]).map((key) => SETTING_NAMES[key].toLowerCase());
+  const work = [
+    !settings.supportPhone && 'Farmers see no call button, because there is no support phone number.',
+    missing.length > 0 && `The privacy policy is still a draft. Missing: ${missing.join(', ')}.`,
+  ].filter(Boolean);
+  if (!work.length) return null;
+  return (
+    <section className="max-w-3xl border-l-8 border-sun bg-white p-5">
+      <h2 className="text-2xl">Still to do</h2>
+      <ul className="mt-1 mb-4 list-disc space-y-1 pl-5">{work.map((line) => <li key={line}>{line}</li>)}</ul>
+      <Link to="/settings" className="btn btn-main">Open app settings</Link>
+    </section>
+  );
+}
+
 export function Overview() {
   const { data, error } = useLoad('/overview');
-  if (error) return <p role="alert" className="font-semibold text-due">{error}</p>;
+  if (error) return <Problem>{error}</Problem>;
   if (!data) return <p>Loading</p>;
   const shown = data.districts.slice(0, 11);
   const rest = data.districts.slice(11).reduce((t, d) => t + d.farmers, 0);
@@ -49,7 +68,12 @@ export function Overview() {
           {data.active} opened the app in the last 30 days, {data.joined} joined in that time, and together they have added {data.bills} bills.
           {data.paused > 0 && ` ${data.paused} ${data.paused === 1 ? 'account is' : 'accounts are'} paused.`}
         </p>
+        <p className="mt-2 text-lg">
+          {data.liveNotices ? `${data.liveNotices} ${data.liveNotices === 1 ? 'message is' : 'messages are'} showing in the app now.` : 'No message is showing in the app now.'}{' '}
+          <Link to="/messages" className="link">Open messages</Link>
+        </p>
       </section>
+      <ToDo settings={data.settings} />
       <section>
         <h2 className="text-2xl">Where they farm</h2>
         <p className="mb-3 text-soft">Each field is a district. A bigger field has more farmers.</p>
@@ -63,7 +87,7 @@ export function Overview() {
                   style={{ background: `repeating-linear-gradient(${angle}deg, #00000026 0 3px, transparent 3px 13px), linear-gradient(0deg, #00000059, transparent 60%), ${color}` }}
                 >
                   <b className="truncate text-lg leading-tight">{p.district}</b>
-                  <span>{p.farmers} {p.farmers === 1 ? 'farmer' : 'farmers'}</span>
+                  <span>{farmers(p.farmers)}</span>
                 </span>
               );
               return (
@@ -75,9 +99,16 @@ export function Overview() {
           </div></div>
         ) : <p>No farmer has joined yet.</p>}
       </section>
-      <div className="grid gap-10 sm:grid-cols-2">
-        <Share title="Farm look chosen" rows={data.crops} by="crop" total={data.farmers} />
-        <Share title="Language chosen" rows={data.languages} by="language" total={data.farmers} />
+      <div className="grid gap-10 lg:grid-cols-2">
+        <div className="space-y-10">
+          <Share title="Main crop" rows={data.crops} by="crop" total={data.farmers} />
+          <Share title="Language of the app" rows={data.languages} by="language" total={data.farmers} />
+        </div>
+        <section>
+          <h2 className="mb-3 text-2xl">What admins did last</h2>
+          <Actions actions={data.actions} />
+          <Link to="/activity" className="link mt-4 inline-block">See all activity</Link>
+        </section>
       </div>
     </div>
   );

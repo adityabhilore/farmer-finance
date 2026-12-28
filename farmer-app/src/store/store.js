@@ -11,11 +11,11 @@ import { request, RequestError } from './api';
 import { dropToken, readToken, saveToken } from './token';
 import { dropPhoto, keepPhoto, photoForm } from './files';
 
-const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], outbox: [], problems: [], lastSync: null };
+const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], outbox: [], problems: [], notices: [], hiddenNotices: [], lastSync: null };
 
 export const useStore = create(() => ({
   ready: false, language: 'mr', token: null, user: null, signedOut: false, accountDeleted: false,
-  syncing: false, offline: false, newShopId: null, ...EMPTY,
+  syncing: false, offline: false, newShopId: null, info: null, ...EMPTY,
 }));
 const { getState: get, setState: set } = useStore;
 
@@ -23,12 +23,24 @@ export async function start() {
   const [{ kv, ...data }, token] = await Promise.all([local.loadAll(), readToken()]);
   set({
     ...data, token, user: kv.user ?? null, language: kv.language ?? 'mr',
-    problems: kv.problems ?? [], lastSync: kv.lastSync ?? null, ready: true,
+    problems: kv.problems ?? [], notices: kv.notices ?? [], hiddenNotices: kv.hiddenNotices ?? [],
+    info: kv.info ?? null, lastSync: kv.lastSync ?? null, ready: true,
   });
-  AppState.addEventListener('change', (state) => state === 'active' && sync());
-  Network.addNetworkStateListener(({ isConnected }) => isConnected && sync());
+  const refresh = () => (get().token ? sync() : loadInfo());
+  AppState.addEventListener('change', (state) => state === 'active' && refresh());
+  Network.addNetworkStateListener(({ isConnected }) => isConnected && refresh());
   setInterval(() => get().outbox.length && !get().signedOut && sync(), 60000);
-  sync();
+  refresh();
+}
+
+/** The support number and the policy details, for the screens before signing in. Afterwards they come with the records. */
+async function loadInfo() {
+  const answer = await request('GET', '/app-info').catch(() => null);
+  if (answer) await saveInfo(answer.info);
+}
+async function saveInfo(info) {
+  set({ info });
+  await local.setKv('info', info);
 }
 
 // ---- Account
@@ -292,11 +304,13 @@ async function runSync() {
       const snapshot = await request('GET', '/snapshot', { token });
       if (get().token !== token) return;
       if (get().outbox.length) continue; // something was added meanwhile: send it first
-      const { shops, farms, purchases, payments, history, takenAt } = snapshot;
-      set({ shops, farms, purchases, payments, history, lastSync: takenAt, offline: false });
+      const { shops, farms, purchases, payments, history, notices, info, takenAt } = snapshot;
+      set({ shops, farms, purchases, payments, history, notices, lastSync: takenAt, offline: false });
       await local.replaceRecords(snapshot);
       // An entry saved while the copy was being replaced must not be lost from the phone.
       if (get().outbox.length) continue;
+      await local.setKv('notices', notices);
+      await saveInfo(info);
       await local.setKv('lastSync', takenAt);
       return;
     }
@@ -305,6 +319,13 @@ async function runSync() {
     else if (error.code === 'PASSWORD_CHANGE_REQUIRED') set((s) => ({ user: { ...s.user, mustChangePassword: true } }));
     else set({ offline: true });
   }
+}
+/** Closes a message on this phone. Messages that are over are forgotten. */
+export async function hideNotice(id) {
+  const { notices, hiddenNotices } = get();
+  const hidden = [...hiddenNotices.filter((old) => notices.some((n) => n.id === old)), id];
+  set({ hiddenNotices: hidden });
+  await local.setKv('hiddenNotices', hidden);
 }
 export async function clearProblems() {
   set({ problems: [] });

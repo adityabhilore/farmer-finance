@@ -66,6 +66,9 @@ model User {
   payments  Payment[]
   history   History[]
 
+  adminActions AdminLog[] @relation("admin")
+  actionsOnMe  AdminLog[] @relation("farmer")
+
   @@index([district])
 }
 
@@ -197,4 +200,43 @@ model History {
 
   @@index([farmerId, createdAt])
   @@index([purchaseId])
+}
+
+/// What an admin fills in for the whole app. The keys are in shared/src/admin.js.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+/// A message to farmers, shown on the app's home screen. Empty lists mean everyone.
+model Notice {
+  id        String    @id @default(uuid()) @db.Uuid
+  texts     Json // { mr: { title, text }, hi, en }, at least one
+  districts String[]
+  crops     String[]
+  languages String[]
+  endsOn    DateTime  @db.Date
+  stoppedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  log AdminLog[]
+}
+
+/// What admins did. A farmer's name is never copied here, so nothing personal is left after an account is deleted.
+model AdminLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String?  @db.Uuid
+  farmerId  String?  @db.Uuid
+  noticeId  String?  @db.Uuid
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  admin  User?   @relation("admin", fields: [adminId], references: [id], onDelete: SetNull)
+  farmer User?   @relation("farmer", fields: [farmerId], references: [id], onDelete: SetNull)
+  notice Notice? @relation(fields: [noticeId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([farmerId])
 }
