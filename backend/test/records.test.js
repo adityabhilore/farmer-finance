@@ -1,7 +1,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { db } from '../src/lib/db.js';
+import { db, pool } from '../src/lib/db.js';
 import { farmer, item, rs } from './helpers.js';
 
 after(() => db.$disconnect());
@@ -62,6 +62,32 @@ test('an entry sent twice by a phone with a weak signal is saved once', async ()
   await f.call('put', `/purchases/${id}`, fix).expect(200);
   const history = (await f.call('get', `/purchases/${id}`)).body.history;
   assert.equal(history.filter((h) => h.action === 'CORRECTED').length, 1);
+});
+
+test('the same entry arriving three times at the same moment is saved once, and every copy hears that it is saved', async () => {
+  const f = await farmer();
+  const three = async (path, body) => {
+    const answers = await Promise.all([1, 2, 3].map(() => f.call('post', path, body)));
+    assert.deepEqual(answers.map((a) => a.status).sort(), [200, 200, 201], path);
+  };
+  const [shopId, farmId, billId] = [randomUUID(), randomUUID(), randomUUID()];
+  await three('/shops', { id: shopId, name: 'Shop A' });
+  await three('/farms', { id: farmId, name: 'Grapes', crop: 'grape' });
+  await three('/purchases', {
+    id: billId, shopId, purchaseDate: '2026-01-10', items: [item(500)],
+    payment: { id: randomUUID(), amountPaise: rs(100), method: 'CASH', paidOn: '2026-01-10' },
+  });
+  await three('/payments', { id: randomUUID(), purchaseId: billId, amountPaise: rs(50), method: 'CASH', paidOn: '2026-01-11' });
+  const { body } = await f.call('get', '/snapshot').expect(200);
+  assert.deepEqual([body.shops.length, body.farms.length, body.purchases.length, body.payments.length], [1, 1, 1, 2]);
+});
+
+test('a broken database connection does not stop the server', async () => {
+  const f = await farmer();
+  const client = await pool.connect();
+  client.emit('error', new Error('cut by the test')); // without a listener this would end the program
+  client.release(true);
+  await f.call('get', '/snapshot').expect(200);
 });
 
 test('corrections keep the first total and need a reason; cancelling is traceable', async () => {

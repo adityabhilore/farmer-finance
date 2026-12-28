@@ -26,6 +26,15 @@ async function alreadySaved(model, id, farmerId, include) {
   return row;
 }
 
+/** Saves a new entry once, even when a phone sends it twice at the same moment: one farmer's new entries go one by one. */
+async function saveOnce(table, id, farmerId, create, include) {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${farmerId}::uuid FOR NO KEY UPDATE`;
+    const saved = await alreadySaved(tx[table], id, farmerId, include);
+    return saved ? { row: saved, status: 200 } : { row: await create(tx), status: 201 };
+  });
+}
+
 async function ownShop(tx, id, farmerId) {
   const shop = await tx.shop.findFirst({ where: { id, farmerId } });
   if (!shop) throw notFound('Shop');
@@ -103,10 +112,9 @@ recordRoutes.get('/shops', async (req, res) => res.json({ shops: shopSummaries(.
 
 recordRoutes.post('/shops', async (req, res) => {
   const data = parse(shopSchema, req.body);
-  const saved = await alreadySaved(db.shop, data.id, req.user.id);
-  if (saved) return res.json({ shop: shopView(saved) });
-  const shop = await db.shop.create({ data: { ...data, farmerId: req.user.id } });
-  res.status(201).json({ shop: shopView(shop) });
+  const farmerId = req.user.id;
+  const { row, status } = await saveOnce('shop', data.id, farmerId, (tx) => tx.shop.create({ data: { ...data, farmerId } }));
+  res.status(status).json({ shop: shopView(row) });
 });
 
 recordRoutes.get('/shops/:id', async (req, res) => {
@@ -158,10 +166,9 @@ recordRoutes.get('/farms', async (req, res) => {
 
 recordRoutes.post('/farms', async (req, res) => {
   const data = parse(farmSchema, req.body);
-  const saved = await alreadySaved(db.farm, data.id, req.user.id);
-  if (saved) return res.json({ farm: farmView(saved) });
-  const farm = await db.farm.create({ data: { ...data, farmerId: req.user.id } });
-  res.status(201).json({ farm: farmView(farm) });
+  const farmerId = req.user.id;
+  const { row, status } = await saveOnce('farm', data.id, farmerId, (tx) => tx.farm.create({ data: { ...data, farmerId } }));
+  res.status(status).json({ farm: farmView(row) });
 });
 
 recordRoutes.get('/farms/:id', async (req, res) => {
@@ -203,12 +210,10 @@ recordRoutes.get('/purchases', async (req, res) => {
 recordRoutes.post('/purchases', async (req, res) => {
   const { items, payment, ...data } = parse(purchaseSchema, req.body);
   const farmerId = req.user.id;
-  const saved = await alreadySaved(db.purchase, data.id, farmerId, ITEMS);
-  if (saved) return res.json({ purchase: purchaseView(saved) });
   const { create, totalPaise } = priceItems(items);
   if (payment) checkPayment(payment, data.purchaseDate, totalPaise, 'payment.');
 
-  const purchase = await db.$transaction(async (tx) => {
+  const { row, status } = await saveOnce('purchase', data.id, farmerId, async (tx) => {
     await ownShop(tx, data.shopId, farmerId);
     await ownFarms(tx, items, farmerId);
     const bill = await tx.purchase.create({
@@ -223,8 +228,8 @@ recordRoutes.post('/purchases', async (req, res) => {
     });
     if (payment) await addPayment(tx, farmerId, bill.id, payment);
     return bill;
-  });
-  res.status(201).json({ purchase: purchaseView(purchase) });
+  }, ITEMS);
+  res.status(status).json({ purchase: purchaseView(row) });
 });
 
 recordRoutes.get('/purchases/:id', async (req, res) => {
