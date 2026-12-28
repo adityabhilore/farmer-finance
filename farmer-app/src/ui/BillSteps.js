@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { CATEGORIES, check, formatRupees, itemName, itemSchema, METHODS, SHARED, todayIST, toPaise, UNITS } from '@hishob/shared';
+import { CATEGORIES, check, farmParts, formatRupees, itemName, itemSchema, METHODS, SHARED, todayIST, toPaise, UNITS } from '@hishob/shared';
 import { useLedger, useStore } from '../store/store';
 import { useI18n } from '../i18n';
 import { C, PAPER } from '../theme';
 import { amountOf, BLANK, toSave, useKnownProducts } from './billItems';
 import { CropMeter } from './crops';
-import { SPLIT, SplitFields, toShares, useFarmOptions } from './FarmChoice';
+import { FarmPicture, PayForFarms, SPLIT, SplitFields, tooMuchFor, toShares, useFarmLabel, useFarmName, useFarmOptions } from './FarmChoice';
 import { Icon } from './icons';
 import { BillFilePicker } from './BillFilePicker';
 import { FarmsPicture, PayPicture, ProductPicture, ShopPicture } from './pictures';
@@ -62,8 +62,22 @@ const Edit = ({ label, onPress }) => {
   return <Pressable accessibilityRole="button" accessibilityLabel={`${t('edit')}: ${label}`} onPress={onPress} style={own.edit}><T weight="semi" size={16} color={theme.primary}>{t('edit')}</T></Pressable>;
 };
 
+/** The farm of one product. A tap changes it. */
+function FarmStrip({ item, onPress }) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const label = useFarmLabel()(toSave(item));
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${t('whichFarm')} ${item.productName}: ${label}`} onPress={onPress} style={[own.strip, { borderColor: item.farm ? theme.bg : theme.primary, backgroundColor: theme.bg }]}>
+      {item.farm ? <FarmPicture farmKey={item.farm} size={30} /> : null}
+      <T weight="semi" size={16} style={{ flex: 1, lineHeight: 22 }} numberOfLines={2}>{item.farm ? label : t('whichFarm')}</T>
+      <T weight="semi" size={16} color={theme.primary}>{t(item.farm ? 'changeFarm' : 'chooseFarm')}</T>
+    </Pressable>
+  );
+}
+
 /** One product of the bill as a row with its picture. */
-function ProductRow({ item, size = 56 }) {
+function ProductRow({ item, size = 56, farm }) {
   const { t } = useI18n();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -71,6 +85,7 @@ function ProductRow({ item, size = 56 }) {
       <View style={{ flex: 1 }}>
         <T weight="semi" size={18} style={{ lineHeight: 24 }}>{item.productName}</T>
         <T size={15} color={C.soft} style={{ lineHeight: 21 }}>{`${item.quantity} ${t(item.unit)} × ${formatRupees(toPaise(item.price) ?? 0)}`}</T>
+        {farm ? <T size={15} weight="semi" style={{ lineHeight: 21 }}>{farm}</T> : null}
       </View>
       <Money paise={amountOf(item)} size={19} />
     </View>
@@ -83,6 +98,8 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
   const { shopList, bills } = useLedger();
   const known = useKnownProducts();
   const farms = useFarmOptions();
+  const farmLabel = useFarmLabel();
+  const farmName = useFarmName();
   // The pages opened so far. The last one is showing, and Back returns to the one before.
   const [trail, setTrail] = useState([firstShop ? 'kind' : 'shop']);
   const step = trail.at(-1);
@@ -96,6 +113,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
   const [draft, setDraft] = useState({ ...BLANK, farm: startFarm }); // the product being added or changed; `index` when changed
   const [pay, setPay] = useState(null);
   const [paid, setPaid] = useState('');
+  const [forFarms, setForFarms] = useState([]); // whose part a payment of some money is for
   const [method, setMethod] = useState(null);
   const [billNumber, setBillNumber] = useState('');
   const [notes, setNotes] = useState('');
@@ -108,6 +126,8 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
   const totalPaise = items.reduce((sum, item) => sum + amountOf(item), 0);
   const paidPaise = pay === 'full' ? totalPaise : pay === 'some' ? toPaise(paid) ?? 0 : 0;
   const shop = shopList.find((s) => s.id === shopId);
+  const { parts } = farmParts({ items: items.map((i) => ({ ...toSave(i), amountPaise: amountOf(i) })), payments: [] });
+  const paidFor = pay === 'some' && parts.length > 1 ? forFarms.filter((key) => parts.some((p) => p.key === key)) : [];
 
   const show = (change) => { setErrors({}); setTrail(change); };
   const open = (next) => show((all) => [...all, next]);
@@ -148,6 +168,15 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
     started.current = true;
     if (newShopId) useStore.setState({ newShopId: null });
   }, [newShopId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Coming back from "Add farm": the product goes to the farm that was just added.
+  const newFarmId = useStore((s) => s.newFarmId);
+  const waiting = useRef(false);
+  useEffect(() => {
+    if (newFarmId && waiting.current && step === 'farm') keepItem({ ...draft, farm: newFarmId });
+    waiting.current = true;
+    if (newFarmId) useStore.setState({ newFarmId: null });
+  }, [newFarmId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function begin(part) {
     const last = items.at(-1)?.farm; // most bills are for one farm, so keep the last choice
@@ -192,6 +221,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
       const amount = toPaise(paid) ?? 0;
       if (amount <= 0) return setErrors({ paid: 'badAmount' });
       if (amount > totalPaise) return setErrors({ paid: 'moreThanDue' });
+      if (tooMuchFor(parts, paidFor, amount)) return setErrors({ paid: 'moreThanFarm' });
     }
     finish('check');
   }
@@ -199,7 +229,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
     setBusy(true);
     const result = await onSave({
       shopId, purchaseDate, billNumber, notes, items: items.map(toSave),
-      payment: pay === 'later' ? null : { amountPaise: paidPaise, method: method ?? 'CASH', paidOn: purchaseDate },
+      payment: pay === 'later' ? null : { amountPaise: paidPaise, method: method ?? 'CASH', paidOn: purchaseDate, forFarms: paidFor },
     }, photo);
     if (result?.errors) { setErrors(result.errors); setBusy(false); }
   }
@@ -324,8 +354,13 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
       <>
         <Tiles label={t('whichFarm')}>
           {farms.map((f) => <Tile key={f.id} picture={<CropMeter crop={f.crop} ratio={1} width={78} />} label={f.name} on={draft.farm === f.id} onPress={tap(() => { setDraft({ ...draft, farm: f.id }); doneFarm({ ...draft, farm: f.id }); })} />)}
-          <Tile picture={<FarmsPicture kind="all" size={100} />} label={t('sharedAll')} on={draft.farm === SHARED} onPress={tap(() => doneFarm({ ...draft, farm: SHARED }))} />
-          <Tile picture={<FarmsPicture kind="split" size={100} />} label={t('split')} on={draft.farm === SPLIT} onPress={() => change({ farm: SPLIT })} />
+          {askFarm ? (
+            <>
+              <Tile picture={<FarmsPicture kind="all" size={100} />} label={t('sharedAll')} on={draft.farm === SHARED} onPress={tap(() => doneFarm({ ...draft, farm: SHARED }))} />
+              <Tile picture={<FarmsPicture kind="split" size={100} />} label={t('split')} on={draft.farm === SPLIT} onPress={() => change({ farm: SPLIT })} />
+            </>
+          ) : null}
+          <NewTile label={t('addFarm')} onPress={tap(() => router.push('/farm/edit'))} />
         </Tiles>
         {draft.farm === SPLIT ? <SplitFields value={{ farm: SPLIT, split: draft.split }} onChange={({ split }) => change({ split })} quantity={Number(draft.quantity) || 0} unit={t(draft.unit)} /> : null}
         <ErrorText code={errors.shares} />
@@ -338,6 +373,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
           {items.map((item, index) => (
             <View key={index} style={own.card}>
               <ProductRow item={item} />
+              <FarmStrip item={item} onPress={tap(() => { setDraft({ ...item, index }); open('farm'); })} />
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${t('removeProduct')}: ${item.productName}`} onPress={tap(() => remove(index))} style={own.edit}><T weight="semi" size={16} color={C.due}>{t('removeProduct')}</T></Pressable>
                 <Edit label={item.productName} onPress={tap(() => { setDraft({ ...item, index }); open('amount'); })} />
@@ -346,6 +382,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
           ))}
         </View>
         <View style={styles.between}><T weight="semi" size={19}>{t('total')}</T><Money paise={totalPaise} size={28} /></View>
+        {parts.length > 1 ? <View style={{ gap: 4 }}>{parts.map((p) => <View key={p.key} style={styles.between}><T style={{ flex: 1 }}>{farmName(p.key)}</T><Money paise={p.costPaise} size={18} /></View>)}</View> : null}
         <Button kind="outline" icon="plus" title={t('addProduct')} onPress={tap(() => { begin({}); open('kind'); })} />
       </>
     ),
@@ -360,7 +397,8 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
 
     how: () => (
       <>
-        {pay === 'some' ? <Field label={t('amountPaid')} hint={`${t('total')}: ${formatRupees(totalPaise)}`} prefix="₹" value={paid} onChangeText={(v) => { setErrors({}); setPaid(v); }} keyboardType="decimal-pad" error={errors.paid} autoFocus={!paid} big /> : null}
+        {pay === 'some' && parts.length > 1 ? <PayForFarms parts={parts} value={paidFor} onChange={setForFarms} amount={paid} onAmount={(v) => { setErrors({}); setPaid(v); }} most={totalPaise} /> : null}
+        {pay === 'some' ? <Field label={t('amountPaid')} hint={`${t('total')}: ${formatRupees(totalPaise)}`} prefix="₹" value={paid} onChangeText={(v) => { setErrors({}); setPaid(v); }} keyboardType="decimal-pad" error={errors.paid} autoFocus={!paid && parts.length < 2} big /> : null}
         <View style={{ gap: 10 }}>
           {pay === 'some' ? <T weight="semi" size={16}>{t('paidBy')}</T> : null}
           <Tiles label={t('paidBy')}>
@@ -383,11 +421,12 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
             </View>
             <View style={own.tear} />
             <View style={styles.between}><T weight="semi" color={C.soft}>{t('stepProducts')}</T><Edit label={t('stepProducts')} onPress={tap(() => open('basket'))} /></View>
-            <View style={{ gap: 10, paddingBottom: 6 }}>{items.map((item, i) => <ProductRow key={i} item={item} size={44} />)}</View>
+            <View style={{ gap: 10, paddingBottom: 6 }}>{items.map((item, i) => <ProductRow key={i} item={item} size={44} farm={farms.length ? farmLabel(toSave(item)) : null} />)}</View>
             <View style={own.tear} />
             <View style={styles.between}><T weight="semi" color={C.soft}>{t('stepPay')}</T><Edit label={t('stepPay')} onPress={tap(() => open('pay'))} /></View>
             <View style={styles.between}><T weight="semi" size={18}>{t('total')}</T><Money paise={totalPaise} size={24} /></View>
             {paidPaise ? <View style={styles.between}><T size={17}>{`${t('paid')} (${t(method === 'OTHER' ? 'method_OTHER' : method ?? 'CASH')})`}</T><Money paise={paidPaise} size={20} color={C.paid} /></View> : null}
+            {paidFor.length ? <T size={15} color={C.soft}>{t('paidFor', { farms: paidFor.map(farmName).join(', ') })}</T> : null}
             <View style={styles.between}><T weight="bold" size={18}>{t('left')}</T><Money paise={Math.max(0, left)} size={26} color={left > 0 ? C.due : C.paid} /></View>
           </View>
           <DateField label={t('whenBought')} value={purchaseDate} onChange={(d) => { setErrors({}); setDate(d); }} />
@@ -441,6 +480,7 @@ const own = StyleSheet.create({
   tick: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   edit: { minHeight: 44, minWidth: 56, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginTop: 10, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10, borderWidth: 2 },
   sum: { borderTopWidth: 2, borderStyle: 'dashed', borderColor: C.line, paddingTop: 12, alignItems: 'flex-end' },
   card: { backgroundColor: C.white, borderRadius: 14, padding: 12, paddingBottom: 4 },
   slip: { borderRadius: 4, padding: 16, gap: 8 },

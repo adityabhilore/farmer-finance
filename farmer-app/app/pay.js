@@ -3,11 +3,12 @@ import { BackHandler, Platform, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatRupees, METHODS, todayIST, toPaise } from '@hishob/shared';
+import { farmParts, formatRupees, METHODS, todayIST, toPaise } from '@hishob/shared';
 import { addPayment, useLedger } from '../src/store/store';
 import { useI18n } from '../src/i18n';
 import { C } from '../src/theme';
 import { Cleared } from '../src/ui/Cleared';
+import { PayForFarms, tooMuchFor } from '../src/ui/FarmChoice';
 import { CropMeter, useRipening } from '../src/ui/crops';
 import { FarmScene } from '../src/ui/scene';
 import { BillSlip, Button, Choices, DateField, Field, goBack, Page, T, useTheme } from '../src/ui/kit';
@@ -42,6 +43,7 @@ export default function Pay() {
   const bill = bills.find((b) => b.id === id);
   const shop = shopList.find((s) => s.id === bill?.shopId);
   const [amount, setAmount] = useState('');
+  const [chosen, setForFarms] = useState([]);
   const [paidOn, setPaidOn] = useState(todayIST());
   const [method, setMethod] = useState('CASH');
   const [note, setNote] = useState('');
@@ -81,10 +83,16 @@ export default function Pay() {
   }
   if (!bill) return <Page title={t('recordPayment')}><T>{t('gone')}</T></Page>;
 
+  const { parts } = farmParts(bill);
+  const owing = parts.filter((p) => p.leftPaise);
+  const forFarms = chosen.filter((key) => owing.some((p) => p.key === key));
+  const type = (v) => { setAmount(v); setErrors({}); };
+
   async function submit() {
+    if (tooMuchFor(owing, forFarms, amountPaise)) { setLeaving(false); return setErrors({ amountPaise: amountPaise > bill.remainingPaise ? 'moreThanDue' : 'moreThanFarm' }); }
     setBusy(true);
     const before = share(shop);
-    const result = await addPayment({ purchaseId: id, amountPaise, method, paidOn, note });
+    const result = await addPayment({ purchaseId: id, amountPaise, method, paidOn, note, forFarms });
     setBusy(false);
     setLeaving(false);
     if (result.errors) return setErrors(result.errors);
@@ -92,9 +100,10 @@ export default function Pay() {
     setSaved({ amountPaise, before });
   }
   const rupees = (paise) => formatRupees(paise, { symbol: false }).replace(/,/g, '');
-  const half = Math.round(bill.remainingPaise / 200) * 100;
-  const quick = [{ value: rupees(bill.remainingPaise), label: t('fullAmount', { amount: formatRupees(bill.remainingPaise) }) }];
-  if (half > 0 && half < bill.remainingPaise) quick.push({ value: rupees(half), label: t('halfAmount', { amount: formatRupees(half) }) });
+  const due = Math.min(bill.remainingPaise, forFarms.length ? owing.filter((p) => forFarms.includes(p.key)).reduce((sum, p) => sum + p.leftPaise, 0) : bill.remainingPaise);
+  const half = Math.round(due / 200) * 100;
+  const quick = [{ value: rupees(due), label: t('fullAmount', { amount: formatRupees(due) }) }];
+  if (half > 0 && half < due) quick.push({ value: rupees(half), label: t('halfAmount', { amount: formatRupees(half) }) });
 
   const save = <Button title={amountPaise > 0 ? t('savePaymentOf', { amount: formatRupees(amountPaise) }) : t('savePayment')} onPress={submit} busy={busy} />;
 
@@ -116,9 +125,10 @@ export default function Pay() {
       {bill.remainingPaise > 0 ? (
         <>
           <BillSlip bill={bill} shopName={shop.name} />
+          {owing.length > 1 ? <PayForFarms parts={parts} value={forFarms} onChange={setForFarms} amount={amount} onAmount={type} most={bill.remainingPaise} /> : null}
           <View style={{ gap: 10 }}>
-            <Field label={t('howMuch')} prefix="₹" value={amount} onChangeText={(v) => { setAmount(v); setErrors({}); }} error={errors.amountPaise} keyboardType="decimal-pad" autoFocus />
-            <Choices label={t('howMuch')} value={amount} onChange={(v) => { setAmount(v); setErrors({}); }} options={quick} />
+            <Field label={t('howMuch')} prefix="₹" value={amount} onChangeText={type} error={errors.amountPaise} keyboardType="decimal-pad" autoFocus={owing.length < 2} />
+            <Choices label={t('howMuch')} value={amount} onChange={type} options={quick} />
           </View>
           <View style={{ gap: 8 }}>
             <T weight="semi" size={16}>{t('paidBy')}</T>

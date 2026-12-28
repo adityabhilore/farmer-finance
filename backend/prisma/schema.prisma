@@ -177,6 +177,8 @@ model Payment {
   method      PaymentMethod
   paidOn      DateTime      @db.Date
   note        String?
+  /// Whose part of the bill this paid: farm ids, SHARED or NO_FARM. Empty when the farmer has not said.
+  forFarms    String[]      @default([])
   voidedAt    DateTime?
   voidReason  String?
   createdAt   DateTime      @default(now())

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { dashboard, formatRupees, shopSummaries, withBalances } from '@hishob/shared';
+import { dashboard, formatRupees, NO_FARM, SHARED, shopSummaries, withBalances } from '@hishob/shared';
 import { api } from './api.js';
 import { useLoad } from './useLoad.js';
 import { day, Pager, Problem, time } from './ui.jsx';
@@ -13,6 +13,7 @@ const PER_PAGE = 20;
 const Cancelled = ({ of: { voidReason } }) => <span className="font-semibold text-due">Cancelled{voidReason && `: ${voidReason}`}</span>;
 
 function Bill({ of: b, shop, farms, onPhoto }) {
+  const paidFor = (p) => p.forFarms.map((key) => (key === SHARED ? 'all farms' : key === NO_FARM ? 'products without a farm' : farms.get(key) ?? 'a farm')).join(', ');
   const farmNames = (item) => (item.isShared ? 'all farms' : item.shares.map((s) => `${farms.get(s.farmId) ?? 'a farm'} ${s.quantity}`).join(', '));
   return (
     <li className={`border-l-8 bg-white p-5 ${b.voidedAt ? 'border-line' : b.remainingPaise ? 'border-due' : 'border-paid'}`}>
@@ -31,7 +32,7 @@ function Bill({ of: b, shop, farms, onPhoto }) {
         ))}
         {b.allPayments.map((p) => (
           <li key={p.id} className="flex justify-between gap-4 border-t border-line py-2">
-            <span className="min-w-0 break-words">Paid by {METHODS[p.method]}<span className="block text-soft">{day(p.paidOn)}{p.note && `, ${p.note}`}</span>{p.voidedAt && <Cancelled of={p} />}</span>
+            <span className="min-w-0 break-words">Paid by {METHODS[p.method]}<span className="block text-soft">{day(p.paidOn)}{p.forFarms.length > 0 && `, for ${paidFor(p)}`}{p.note && `, ${p.note}`}</span>{p.voidedAt && <Cancelled of={p} />}</span>
             <span className={`tabular-nums ${p.voidedAt ? 'text-soft line-through' : 'text-paid'}`}>{formatRupees(p.amountPaise)}</span>
           </li>
         ))}

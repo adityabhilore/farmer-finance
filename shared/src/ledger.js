@@ -7,6 +7,7 @@
 //             items may also have shares: [{ farmId, quantity }] and isShared
 //   farm:     { id, name, crop, areaAcres }
 //   payment:  { id, purchaseId, amountPaise, paidOn, method, voidedAt? }
+//             forFarms says which farms' part of the bill was paid: farm ids, SHARED or NO_FARM. Empty: the farmer has not said.
 
 const live = (rows) => rows.filter((r) => !r.voidedAt);
 const sum = (rows, pick) => rows.reduce((total, row) => total + pick(row), 0);
@@ -83,6 +84,41 @@ export function splitAmount(item) {
   });
 }
 
+/**
+ * What each farm's products cost on one bill of withBalances, and how much of that is paid:
+ * { parts: [{ key, costPaise, paidPaise, leftPaise }], openPaise }.
+ * openPaise was paid without saying for which farm. It is never guessed, only used up when no doubt is left.
+ * The parts always add up to the bill: all leftPaise together, less openPaise, is what the bill still owes.
+ */
+export function farmParts({ items, payments }) {
+  const byKey = new Map();
+  for (const { key, amountPaise } of items.flatMap(splitAmount)) byKey.set(key, (byKey.get(key) ?? 0) + amountPaise);
+  const parts = [...byKey].map(([key, costPaise]) => ({ key, costPaise, paidPaise: 0, leftPaise: costPaise }));
+  const left = (list) => sum(list, (p) => p.leftPaise);
+  /** Divides money between parts by what each still owes, to the exact paisa. Returns what did not fit. */
+  function give(paise, to) {
+    const whole = left(to);
+    const fits = Math.min(paise, whole);
+    let before = 0;
+    let given = 0;
+    if (whole) {
+      for (const part of to) {
+        before += part.leftPaise;
+        const upTo = Math.round((fits * before) / whole);
+        part.paidPaise += upTo - given;
+        part.leftPaise -= upTo - given;
+        given = upTo;
+      }
+    }
+    return paise - fits;
+  }
+  let openPaise = 0;
+  for (const p of payments) openPaise += give(p.amountPaise, parts.filter((part) => p.forFarms?.includes(part.key)));
+  const owing = parts.filter((part) => part.leftPaise);
+  if (owing.length === 1 || openPaise >= left(owing)) openPaise = give(openPaise, owing);
+  return { parts, openPaise };
+}
+
 function groupSpend(entries) {
   const map = new Map();
   for (const { key, label, amountPaise } of entries) {
@@ -151,9 +187,13 @@ export function yearlyReport(year, shops, purchases, payments, farms) {
   return { year, ...periodReport(String(year), shops, purchases, payments, farms), months };
 }
 
-/** What one farm used in a period: '' for all time, '2026', or '2026-07'. Spending only: dues belong to shops. */
-export function farmReport(farm, prefix, purchases) {
-  const parts = live(purchases)
+/**
+ * What one farm used in a period: '' for all time, '2026', or '2026-07', and how much of that is paid by now.
+ * unclearBills are bills with a payment that could also be for this farm.
+ */
+export function farmReport(farm, prefix, purchases, payments = []) {
+  const bills = withBalances(purchases, payments);
+  const parts = bills
     .filter((b) => b.purchaseDate.startsWith(prefix))
     .flatMap((bill) =>
       bill.items.flatMap((item) =>
@@ -161,8 +201,17 @@ export function farmReport(farm, prefix, purchases) {
       ),
     );
   const spentPaise = sum(parts, (p) => p.amountPaise);
+  const paying = new Map([...new Set(parts.map((p) => p.bill))].map((bill) => {
+    const { parts: all, openPaise } = farmParts(bill);
+    const own = all.find((p) => p.key === farm.id);
+    return [bill.id, { ...own, openPaise, status: billStatus(own.costPaise, own.paidPaise) }];
+  }));
+  const paidPaise = sum([...paying.values()], (p) => p.paidPaise);
   return {
     spentPaise,
+    paidPaise,
+    leftPaise: spentPaise - paidPaise,
+    unclearBills: [...paying].filter(([, p]) => p.leftPaise && p.openPaise).map(([id]) => id),
     perAcrePaise: farm.areaAcres ? Math.round(spentPaise / farm.areaAcres) : null,
     byCategory: groupSpend(parts.map((p) => ({ key: p.item.category, label: p.item.category, amountPaise: p.amountPaise }))),
     byProduct: groupSpend(
@@ -175,6 +224,7 @@ export function farmReport(farm, prefix, purchases) {
     entries: parts.map((p) => ({
       billId: p.bill.id, shopId: p.bill.shopId, purchaseDate: p.bill.purchaseDate,
       productName: p.item.productName, unit: p.item.unit, quantity: p.quantity, amountPaise: p.amountPaise,
+      status: paying.get(p.bill.id).status, // of everything this farm got on that bill
     })),
   };
 }

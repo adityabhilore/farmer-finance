@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import {
-  billFarmsSchema, correctionSchema, dashboard, FARM_CROPS, farmReport, farmSchema, helpSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, MAX_WAITING_HELP, monthlyReport,
-  paymentSchema, purchaseSchema, shopSchema, shopSummaries, splitIsRight, SUPPORT_HOURS, supportAccessSchema, todayIST, voidSchema, withBalances, yearlyReport,
+  billFarmsSchema, correctionSchema, dashboard, FARM_CROPS, farmReport, farmSchema, helpSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, MAX_WAITING_HELP, monthlyReport, NO_FARM,
+  paymentFarmsSchema, paymentSchema, purchaseSchema, SHARED, shopSchema, shopSummaries, splitIsRight, SUPPORT_HOURS, supportAccessSchema, todayIST, voidSchema, withBalances, yearlyReport,
 } from '@hishob/shared';
 import { db } from '../lib/db.js';
 import { noticesFor, readLists, readSettings } from '../lib/content.js';
@@ -53,7 +53,11 @@ async function knownCrop(crop) {
 
 /** Every farm named on a product must belong to this farmer. */
 async function ownFarms(tx, items, farmerId) {
-  const ids = [...new Set(items.flatMap((i) => i.shares.map((s) => s.farmId)))];
+  await ownFarmIds(tx, [...new Set(items.flatMap((i) => i.shares.map((s) => s.farmId)))], farmerId);
+}
+/** `keys` can also hold SHARED and NO_FARM, which are not farms. */
+async function ownFarmIds(tx, keys, farmerId) {
+  const ids = keys.filter((key) => ![SHARED, NO_FARM].includes(key));
   if (ids.length && (await tx.farm.count({ where: { id: { in: ids }, farmerId } })) !== ids.length) throw notFound('Farm');
 }
 
@@ -183,10 +187,10 @@ async function ownFarm(id, farmerId) {
 }
 
 recordRoutes.get('/farms', inTurn(async (req, res) => {
-  const [farms, [, purchases]] = await Promise.all([loadFarms(req.user.id), loadLedger(req.user.id)]);
+  const [farms, [, purchases, payments]] = await Promise.all([loadFarms(req.user.id), loadLedger(req.user.id)]);
   const total = (farm) => {
-    const { spentPaise, perAcrePaise } = farmReport(farm, '', purchases);
-    return { ...farm, spentPaise, perAcrePaise };
+    const { spentPaise, perAcrePaise, paidPaise, leftPaise } = farmReport(farm, '', purchases, payments);
+    return { ...farm, spentPaise, perAcrePaise, paidPaise, leftPaise };
   };
   res.json({ farms: farms.map(total) });
 }));
@@ -201,11 +205,11 @@ recordRoutes.post('/farms', async (req, res) => {
 
 recordRoutes.get('/farms/:id', inTurn(async (req, res) => {
   const farm = farmView(await ownFarm(idParam(req, 'Farm'), req.user.id));
-  const [, purchases] = await loadLedger(req.user.id);
+  const [, purchases, payments] = await loadLedger(req.user.id);
   let prefix = '';
   if (req.query.year !== undefined) prefix = String(numberQuery(req, 'year', null, 2000, 2100));
   if (prefix && req.query.month !== undefined) prefix += `-${String(numberQuery(req, 'month', null, 1, 12)).padStart(2, '0')}`;
-  res.json({ farm, report: farmReport(farm, prefix, purchases) });
+  res.json({ farm, report: farmReport(farm, prefix, purchases, payments) });
 }));
 
 recordRoutes.put('/farms/:id', async (req, res) => {
@@ -402,6 +406,7 @@ recordRoutes.get('/purchases/:id/photo', async (req, res) => {
 // ---- Payments
 
 async function addPayment(tx, farmerId, purchaseId, data) {
+  await ownFarmIds(tx, data.forFarms, farmerId);
   const payment = await tx.payment.create({ data: { ...data, purchaseId, farmerId, paidOn: day(data.paidOn) } });
   await log(tx, farmerId, {
     entity: 'PAYMENT', entityId: payment.id, purchaseId, action: 'CREATED',
@@ -422,6 +427,28 @@ recordRoutes.post('/payments', async (req, res) => {
     return { payment: await addPayment(tx, farmerId, purchaseId, data), isNew: true };
   });
   res.status(isNew ? 201 : 200).json({ payment: paymentView(payment) });
+});
+
+// Says which farms' part a payment was for. The amount does not change, so no reason is asked.
+recordRoutes.put('/payments/:id/farms', async (req, res) => {
+  const id = idParam(req, 'Payment');
+  const farmerId = req.user.id;
+  const { operationId, forFarms } = parse(paymentFarmsSchema, req.body);
+  const payment = await db.$transaction(async (tx) => {
+    const found = await tx.payment.findFirst({ where: { id, farmerId } });
+    if (!found) throw notFound('Payment');
+    await lockBill(tx, found.purchaseId, farmerId);
+    const current = await tx.payment.findUnique({ where: { id } });
+    if (await alreadySaved(tx.history, operationId, farmerId)) return current;
+    mustBeLive(current, 'This payment was cancelled, so it cannot be changed.');
+    await ownFarmIds(tx, forFarms, farmerId);
+    await log(tx, farmerId, {
+      ...(operationId && { id: operationId }), entity: 'PAYMENT', entityId: id, purchaseId: current.purchaseId, action: 'FARMS_CHANGED',
+      after: { amountPaise: current.amountPaise },
+    });
+    return tx.payment.update({ where: { id }, data: { forFarms } });
+  });
+  res.json({ payment: paymentView(payment) });
 });
 
 recordRoutes.post('/payments/:id/void', async (req, res) => {

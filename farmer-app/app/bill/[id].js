@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Image, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
-import { formatRupees, withBalances } from '@hishob/shared';
-import { addPhoto, cancelEntry, photoSource, useLedger, useStore } from '../../src/store/store';
+import { farmParts, formatRupees, withBalances } from '@hishob/shared';
+import { addPhoto, cancelEntry, photoSource, setPaymentFarms, useLedger, useStore } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
 import { C, PAPER } from '../../src/theme';
-import { useFarmLabel } from '../../src/ui/FarmChoice';
+import { FarmParts, tooMuchFor, useFarmLabel, useFarmName } from '../../src/ui/FarmChoice';
 import { ProductPicture } from '../../src/ui/pictures';
 import { BillFilePicker } from '../../src/ui/BillFilePicker';
 import { Button, ErrorText, Field, Heading, Money, Page, styles, T } from '../../src/ui/kit';
@@ -36,6 +36,28 @@ function CancelBox({ onCancel, onClose, title }) {
       <T size={15} color={C.soft}>{t('cancelWhy')}</T>
       <Field label={t('reason')} value={reason} onChangeText={setReason} error={error} />
       <Button kind="danger" title={title} onPress={async () => setError((await onCancel(reason)).errors?.reason ?? null)} />
+      <Button kind="quiet" title={t('keep')} onPress={onClose} />
+    </View>
+  );
+}
+
+/** Which farm a saved payment was for. */
+function PaymentFarms({ bill, payment, onClose }) {
+  const { t } = useI18n();
+  const [keys, setKeys] = useState(payment.forFarms ?? []);
+  const [error, setError] = useState(null);
+  const { parts } = farmParts({ ...bill, payments: bill.payments.filter((p) => p.id !== payment.id) });
+  const chosen = keys.filter((key) => parts.some((p) => p.key === key && p.leftPaise));
+  async function save() {
+    if (tooMuchFor(parts, chosen, payment.amountPaise)) return setError('moreThanFarm');
+    await setPaymentFarms(payment.id, chosen);
+    onClose();
+  }
+  return (
+    <View style={{ gap: 12, paddingBottom: 10 }}>
+      <T weight="semi" size={18}>{t('payForFarm')}</T>
+      <FarmParts parts={parts} value={chosen} onChange={(next) => { setKeys(next); setError(null); }} error={error} />
+      <Button title={t('save')} onPress={save} />
       <Button kind="quiet" title={t('keep')} onPress={onClose} />
     </View>
   );
@@ -92,14 +114,18 @@ export default function Bill() {
   const { id } = useLocalSearchParams();
   const { shopName, payments, farms } = useLedger();
   const farmLabel = useFarmLabel();
+  const farmName = useFarmName();
   const raw = useStore((s) => s.purchases.find((p) => p.id === id));
   const allHistory = useStore((s) => s.history);
   const [cancelling, setCancelling] = useState(null);
+  const [choosing, setChoosing] = useState(null); // the payment whose farm is being chosen
   if (!raw) return <Page title={t('bill')}><T>{t('gone')}</T></Page>;
 
   const cancelled = Boolean(raw.voidedAt);
   const [bill] = withBalances([{ ...raw, voidedAt: null }], payments);
   const history = allHistory.filter((h) => h.purchaseId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const { parts, openPaise } = farmParts(bill);
+  const byFarm = !cancelled && farms.length > 0 && parts.length > 1;
   const method = (m) => t(m === 'OTHER' ? 'method_OTHER' : m);
   const paper = PAPER[cancelled ? 'CANCELLED' : bill.status];
   const cancel = (kind, entryId) => async (reason) => {
@@ -146,8 +172,16 @@ export default function Bill() {
           {cancelled ? <T size={15}>{raw.voidReason}</T> : null}
         </View>
         <TornEdge color={paper} />
-        {farms.length && !cancelled ? <Button kind="quiet" title={t('chooseFarms')} onPress={() => router.push(`/bill/farms?id=${id}`)} style={{ marginTop: 6 }} /> : null}
+        {farms.length && !cancelled ? <Button kind="quiet" title={t('chooseFarmsItems')} onPress={() => router.push(`/bill/farms?id=${id}`)} style={{ marginTop: 6 }} /> : null}
       </View>
+
+      {byFarm ? (
+        <View style={{ gap: 10 }}>
+          <Heading>{t('byFarm')}</Heading>
+          <FarmParts parts={parts} />
+          {openPaise ? <T size={16}>{t('openPayment', { amount: formatRupees(openPaise) })}</T> : null}
+        </View>
+      ) : null}
 
       <View style={{ gap: 8 }}>
         <Heading>{t('payments')}</Heading>
@@ -158,11 +192,17 @@ export default function Bill() {
               <View style={{ flex: 1 }}>
                 <T weight="semi">{date(p.paidOn)}</T>
                 <T size={14} color={C.soft}>{[method(p.method), p.note].filter(Boolean).join(', ')}</T>
+                {byFarm && p.forFarms?.length ? <T size={15} weight="semi">{t('paidFor', { farms: p.forFarms.map(farmName).filter(Boolean).join(', ') })}</T> : null}
               </View>
               <Money paise={p.amountPaise} size={20} color={C.paid} />
             </View>
             {cancelling === p.id ? <CancelBox title={t('cancelPayment')} onClose={() => setCancelling(null)} onCancel={cancel('payments', p.id)} />
-              : <Button kind="quiet" title={t('cancelPayment')} onPress={() => setCancelling(p.id)} style={{ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 0 }} />}
+              : choosing === p.id ? <PaymentFarms bill={bill} payment={p} onClose={() => setChoosing(null)} /> : (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
+                  {byFarm && bill.remainingPaise > 0 ? <Button kind="quiet" title={t(p.forFarms?.length ? 'changePaidFor' : 'chooseFarm')} onPress={() => { setCancelling(null); setChoosing(p.id); }} style={{ minHeight: 44, paddingHorizontal: 0 }} /> : null}
+                  <Button kind="quiet" title={t('cancelPayment')} onPress={() => setCancelling(p.id)} style={{ minHeight: 44, paddingHorizontal: 0 }} />
+                </View>
+              )}
           </View>
         ))}
       </View>

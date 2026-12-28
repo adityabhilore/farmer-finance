@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
 import {
-  billFarmsSchema, check, correctionSchema, dashboard, farmSchema, helpSchema, lineAmount, MAX_PAISE, MAX_WAITING_HELP, paymentSchema,
+  billFarmsSchema, check, correctionSchema, dashboard, farmSchema, helpSchema, lineAmount, MAX_PAISE, MAX_WAITING_HELP, paymentFarmsSchema, paymentSchema,
   purchaseSchema, shopSchema, shopSummaries, voidSchema, withBalances,
 } from '@hishob/shared';
 import * as local from './db';
@@ -15,7 +15,7 @@ const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], 
 
 export const useStore = create(() => ({
   ready: false, language: 'mr', token: null, user: null, signedOut: false, accountDeleted: false,
-  syncing: false, offline: false, newShopId: null, info: null, ...EMPTY,
+  syncing: false, offline: false, newShopId: null, newFarmId: null, info: null, ...EMPTY,
 }));
 const { getState: get, setState: set } = useStore;
 
@@ -239,6 +239,19 @@ export async function addPayment(input) {
     { method: 'POST', path: '/payments', body: data, label: 'payment', name: shopName(bill.shopId), amountPaise: data.amountPaise },
   );
   return { id: data.id };
+}
+
+/** Says which farms' part of the bill a payment was for. The amount does not change. */
+export async function setPaymentFarms(id, forFarms) {
+  const { data, errors } = check(paymentFarmsSchema, { operationId: Crypto.randomUUID(), forFarms });
+  if (errors) return { errors };
+  const row = get().payments.find((p) => p.id === id);
+  const after = { amountPaise: row.amountPaise };
+  await commit(
+    { payments: [{ ...row, forFarms: data.forFarms }], history: [{ ...event({ entity: 'PAYMENT', entityId: id, purchaseId: row.purchaseId, action: 'FARMS_CHANGED', after }), id: data.operationId }] },
+    { method: 'PUT', path: `/payments/${id}/farms`, body: data, label: 'payment', name: shopName(get().purchases.find((p) => p.id === row.purchaseId).shopId), amountPaise: row.amountPaise },
+  );
+  return { id };
 }
 
 /** kind is 'purchases' or 'payments'. The entry stays visible in the history. */

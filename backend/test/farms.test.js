@@ -69,3 +69,35 @@ test('farms are private, can be edited, hidden and shown again', async () => {
   assert.equal((await a.call('get', '/snapshot')).body.farms[0].name, 'River side');
   assert.deepEqual((await b.call('get', '/snapshot')).body.farms, []);
 });
+
+test('a payment can say which farm it was for, and only that farm is paid', async () => {
+  const [f, stranger] = [await farmer(), await farmer()];
+  const [shop, grape, onion, theirs] = [await f.shop(), await f.farm(), await f.farm('Onion'), await stranger.farm()];
+  const items = [item(300, { shares: [{ farmId: grape.id, quantity: 1 }] }), item(600, { shares: [{ farmId: onion.id, quantity: 1 }] }), item(100, { isShared: true })];
+  const bill = await f.bill(shop.id, 0, { items, payment: { amountPaise: rs(300), method: 'CASH', paidOn: '2026-01-10', forFarms: [grape.id] } });
+  const left = async () => Object.fromEntries((await f.call('get', '/farms')).body.farms.map((x) => [x.name, x.leftPaise]));
+  assert.deepEqual(await left(), { Grapes: 0, Onion: rs(600) });
+
+  await f.pay(bill.id, 10, { forFarms: [theirs.id] }).expect(404);
+  await f.pay(bill.id, 10, { forFarms: ['x'] }).expect(400);
+  const { payment } = (await f.pay(bill.id, 200).expect(201)).body; // an older app does not send forFarms
+  assert.deepEqual(payment.forFarms, []);
+  assert.deepEqual(await left(), { Grapes: 0, Onion: rs(600) });
+  assert.deepEqual((await f.call('get', `/farms/${onion.id}`)).body.report.unclearBills, [bill.id]);
+
+  const operationId = randomUUID();
+  const choose = (forFarms, by = f) => by.call('put', `/payments/${payment.id}/farms`, { forFarms, operationId });
+  await choose([theirs.id]).expect(404);
+  await choose([], stranger).expect(404);
+  await choose([onion.id, 'SHARED', onion.id]).expect(200);
+  assert.deepEqual((await choose([grape.id]).expect(200)).body.payment.forFarms, [onion.id, 'SHARED']); // sent twice: the first counts
+  const [bought] = (await f.call('get', '/snapshot')).body.purchases;
+  assert.equal(bought.totalPaise, rs(1000));
+  assert.equal((await f.call('get', '/dashboard')).body.dashboard.remainingPaise, rs(500)); // the shop's balance is the same as before
+  assert.equal((await left()).Onion, rs(600) - Math.round((rs(200) * 600) / 700));
+  assert.equal((await f.call('get', `/purchases/${bill.id}`)).body.history.filter((h) => h.entity === 'PAYMENT' && h.action === 'FARMS_CHANGED').length, 1);
+
+  await f.call('post', `/payments/${payment.id}/void`, { reason: 'x' }).expect(200);
+  await f.call('put', `/payments/${payment.id}/farms`, { forFarms: [] }).expect(409);
+  assert.equal((await left()).Onion, rs(600));
+});

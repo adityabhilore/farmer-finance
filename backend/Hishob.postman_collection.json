@@ -834,6 +834,33 @@
           ]
         },
         {
+          "name": "Choose the farms a payment was for",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/payments/{{paymentId}}/farms",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"forFarms\": [\"{{farmId}}\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Cancel payment",
           "request": {
             "method": "POST",

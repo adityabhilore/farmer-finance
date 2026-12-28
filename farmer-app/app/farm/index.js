@@ -8,16 +8,16 @@ import { C, CROP_THEMES } from '../../src/theme';
 import { CropMeter } from '../../src/ui/crops';
 import { Icon } from '../../src/ui/icons';
 import { LandMap } from '../../src/ui/land';
-import { Button, Money, Page, styles, T } from '../../src/ui/kit';
+import { Button, Money, Page, StatusTag, styles, T } from '../../src/ui/kit';
 
 /** All farms next to each other, so the farmer can see which crop costs the most. */
 export default function Farms() {
   const { t, count } = useI18n();
-  const { farms, purchases } = useLedger();
+  const { farms, purchases, payments } = useLedger();
   const [showHidden, setShowHidden] = useState(false);
   const year = todayIST().slice(0, 4);
   const all = farms
-    .map((farm) => ({ farm, total: farmReport(farm, '', purchases), now: farmReport(farm, year, purchases) }))
+    .map((farm) => ({ farm, total: farmReport(farm, '', purchases, payments), now: farmReport(farm, year, purchases) }))
     .sort((a, b) => b.total.spentPaise - a.total.spentPaise);
   const extra = (key) => farmReport({ id: key }, '', purchases).spentPaise;
   const shared = extra(SHARED);
@@ -40,6 +40,7 @@ export default function Farms() {
           <T size={14} color={C.soft}>
             {[farm.areaAcres ? count('acres', farm.areaAcres) : null, farm.areaAcres ? t('perAcre', { amount: formatRupees(Math.round(total.perAcrePaise / 100) * 100) }) : null, t('inYear', { year, amount: formatRupees(now.spentPaise) })].filter(Boolean).join(', ')}
           </T>
+          {total.leftPaise ? <T size={16} weight="semi" color={C.due}>{t('amountLeft', { amount: formatRupees(total.leftPaise) })}</T> : total.spentPaise ? <StatusTag status="PAID" size={16} /> : null}
         </View>
       </Pressable>
     );
