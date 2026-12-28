@@ -2,6 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { db, pool } from '../src/lib/db.js';
+import { takeTurns } from '../src/lib/turns.js';
 import { farmer, item, rs } from './helpers.js';
 
 after(() => db.$disconnect());
@@ -80,6 +81,22 @@ test('the same entry arriving three times at the same moment is saved once, and 
   await three('/payments', { id: randomUUID(), purchaseId: billId, amountPaise: rs(50), method: 'CASH', paidOn: '2026-01-11' });
   const { body } = await f.call('get', '/snapshot').expect(200);
   assert.deepEqual([body.shops.length, body.farms.length, body.purchases.length, body.payments.length], [1, 1, 1, 2]);
+});
+
+test('heavy work is done a few at a time, a failure frees its place, and a phone that left is skipped', async () => {
+  const inTurn = takeTurns(2);
+  let now = 0; let most = 0; const done = [];
+  const work = inTurn(async (req) => {
+    most = Math.max(most, (now += 1));
+    await new Promise((r) => setTimeout(r, 5));
+    now -= 1;
+    if (req.fails) throw new Error('no');
+    done.push(req.n);
+  });
+  const asks = [1, 2, 3, 4, 5, 6].map((n) => ({ n, fails: n === 2, socket: { destroyed: n === 4 } }));
+  const results = await Promise.allSettled(asks.map((req) => work(req)));
+  assert.equal(results.filter((r) => r.status === 'rejected').length, 1);
+  assert.deepEqual([most, done.sort()], [2, [1, 3, 5, 6]]);
 });
 
 test('a broken database connection does not stop the server', async () => {
