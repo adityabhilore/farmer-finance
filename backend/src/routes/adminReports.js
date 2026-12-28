@@ -17,7 +17,8 @@ function lastMonths() {
   return Array.from({ length: MONTHS }, (_, i) => new Date(Date.UTC(year, month - MONTHS + i, 1)).toISOString().slice(0, 7));
 }
 
-adminReportRoutes.get('/reports', allow('REPORTS'), async (_req, res) => {
+/** New farmers and bills in each month, and how many farmers used the app on each day. */
+export async function overTime() {
   const months = lastMonths();
   // Times are saved in UTC. A new month starts at midnight in India.
   const start = new Date(`${months[0]}-01T00:00:00+05:30`);
@@ -34,8 +35,10 @@ adminReportRoutes.get('/reports', allow('REPORTS'), async (_req, res) => {
     const day = new Date(Date.parse(todayIST()) - i * 86400_000);
     if (first && day >= first.day) days.push({ day: day.toISOString().slice(0, 10), n: used.find((u) => u.day.getTime() === day.getTime())?.farmers ?? 0 });
   }
-  res.json({ joined: fill(joined), bills: fill(bills), used: days });
-});
+  return { joined: fill(joined), bills: fill(bills), used: days };
+}
+
+adminReportRoutes.get('/reports', allow('REPORTS'), async (_req, res) => res.json(await overTime()));
 
 /** One cell. A text that starts like a formula gets a ' in front, so Excel never runs what somebody typed as their name. */
 const cell = (value) => {

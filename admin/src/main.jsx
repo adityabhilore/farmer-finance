@@ -4,7 +4,7 @@ import { mayDo } from '@hishob/shared';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { api, token } from './api.js';
 import { useLoad } from './useLoad.js';
-import { Overview } from './Overview.jsx';
+import { Dashboard } from './Dashboard.jsx';
 import { Farmer, Farmers } from './Farmers.jsx';
 import { AddFarmer } from './FarmerForm.jsx';
 import { Help } from './Help.jsx';
@@ -56,7 +56,7 @@ function SignIn({ onDone }) {
 
 // Where, name, icon, and who may open it. An empty list is only the main admin, no list is everyone.
 const PAGES = [
-  ['/', 'Overview', 'overview'],
+  ['/', 'Dashboard', 'overview'],
   ['/farmers', 'Farmers', 'farmers', ['FARMERS', 'HELP']],
   ['/help', 'Help requests', 'help', ['HELP']],
   ['/messages', 'Messages', 'messages', ['MESSAGES']],
@@ -136,7 +136,7 @@ function Panel({ me, signOut }) {
       </dialog>
       <main className="mx-auto w-full max-w-6xl min-w-0 px-5 py-8 lg:px-10">
         <Routes>
-          <Route path="/" element={<Overview me={me} />} />
+          <Route path="/" element={<Dashboard me={me} round={round} />} />
           <Route path="/farmers" element={only(<Farmers me={me} />, 'FARMERS', 'HELP')} />
           <Route path="/farmers/new" element={only(<AddFarmer />, 'FARMERS')} />
           <Route path="/farmers/:id" element={only(<Farmer me={me} />, 'FARMERS', 'HELP')} />
@@ -150,7 +150,7 @@ function Panel({ me, signOut }) {
           <Route path="/team" element={only(<Team me={me} />)} />
           <Route path="/activity" element={only(<Activity />)} />
           <Route path="/password" element={<MyPassword />} />
-          <Route path="*" element={<p className="text-xl">This page does not exist. <Link to="/" className="link">Go to the overview</Link></p>} />
+          <Route path="*" element={<p className="text-xl">This page does not exist. <Link to="/" className="link">Go to the dashboard</Link></p>} />
         </Routes>
       </main>
     </div>
