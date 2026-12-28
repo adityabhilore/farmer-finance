@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Image, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
-import { farmParts, formatRupees, withBalances } from '@hishob/shared';
+import { farmParts, formatRupees, payInOrder, withBalances } from '@hishob/shared';
 import { addPhoto, cancelEntry, photoSource, setPaymentFarms, useLedger, useStore } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
 import { C, PAPER } from '../../src/theme';
-import { FarmParts, tooMuchFor, useFarmLabel, useFarmName } from '../../src/ui/FarmChoice';
+import { FarmParts, PaySplit, useFarmLabel, useGivenLabel } from '../../src/ui/FarmChoice';
 import { ProductPicture } from '../../src/ui/pictures';
 import { BillFilePicker } from '../../src/ui/BillFilePicker';
 import { Button, ErrorText, Field, Heading, Money, Page, styles, T } from '../../src/ui/kit';
@@ -48,15 +48,20 @@ function PaymentFarms({ bill, payment, onClose }) {
   const [error, setError] = useState(null);
   const { parts } = farmParts({ ...bill, payments: bill.payments.filter((p) => p.id !== payment.id) });
   const chosen = keys.filter((key) => parts.some((p) => p.key === key && p.leftPaise));
+  const choose = (next) => { setKeys(next); setError(null); };
   async function save() {
-    if (tooMuchFor(parts, chosen, payment.amountPaise)) return setError('moreThanFarm');
-    await setPaymentFarms(payment.id, chosen);
+    const { used, extraPaise } = payInOrder(parts, chosen, payment.amountPaise);
+    if (chosen.length && extraPaise) return setError('moreThanFarm');
+    await setPaymentFarms(payment.id, used.map((u) => u.key));
     onClose();
   }
   return (
     <View style={{ gap: 12, paddingBottom: 10 }}>
       <T weight="semi" size={18}>{t('payForFarm')}</T>
-      <FarmParts parts={parts} value={chosen} onChange={(next) => { setKeys(next); setError(null); }} error={error} />
+      <T size={15} color={C.soft}>{t('payForFarmHint')}</T>
+      <FarmParts parts={parts} value={chosen} onChange={choose} />
+      <PaySplit parts={parts} value={chosen} onChange={choose} amountPaise={payment.amountPaise} />
+      <ErrorText code={error} />
       <Button title={t('save')} onPress={save} />
       <Button kind="quiet" title={t('keep')} onPress={onClose} />
     </View>
@@ -114,7 +119,7 @@ export default function Bill() {
   const { id } = useLocalSearchParams();
   const { shopName, payments, farms } = useLedger();
   const farmLabel = useFarmLabel();
-  const farmName = useFarmName();
+  const givenLabel = useGivenLabel();
   const raw = useStore((s) => s.purchases.find((p) => p.id === id));
   const allHistory = useStore((s) => s.history);
   const [cancelling, setCancelling] = useState(null);
@@ -124,7 +129,7 @@ export default function Bill() {
   const cancelled = Boolean(raw.voidedAt);
   const [bill] = withBalances([{ ...raw, voidedAt: null }], payments);
   const history = allHistory.filter((h) => h.purchaseId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const { parts, openPaise } = farmParts(bill);
+  const { parts, openPaise, given } = farmParts(bill);
   const byFarm = !cancelled && farms.length > 0 && parts.length > 1;
   const method = (m) => t(m === 'OTHER' ? 'method_OTHER' : m);
   const paper = PAPER[cancelled ? 'CANCELLED' : bill.status];
@@ -192,7 +197,7 @@ export default function Bill() {
               <View style={{ flex: 1 }}>
                 <T weight="semi">{date(p.paidOn)}</T>
                 <T size={14} color={C.soft}>{[method(p.method), p.note].filter(Boolean).join(', ')}</T>
-                {byFarm && p.forFarms?.length ? <T size={15} weight="semi">{t('paidFor', { farms: p.forFarms.map(farmName).filter(Boolean).join(', ') })}</T> : null}
+                {byFarm && given.has(p.id) ? <T size={15} weight="semi">{t('paidFor', { farms: givenLabel(given.get(p.id)) })}</T> : null}
               </View>
               <Money paise={p.amountPaise} size={20} color={C.paid} />
             </View>

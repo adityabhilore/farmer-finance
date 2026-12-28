@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { formatRupees, NO_FARM, SHARED, splitIsRight, toPaise } from '@hishob/shared';
+import { formatRupees, NO_FARM, payInOrder, SHARED, splitIsRight, toPaise } from '@hishob/shared';
 import { useLedger } from '../store/store';
 import { useI18n } from '../i18n';
 import { C } from '../theme';
@@ -93,7 +93,7 @@ export function FarmPicture({ farmKey, size }) {
   return <T weight="bold" size={size * 0.8} color={C.soft} style={{ width: size, textAlign: 'center' }}>?</T>;
 }
 
-/** The parts of a bill by farm, each with what is left to pay. With `onChange` the farmer picks the ones a payment is for. */
+/** The parts of a bill by farm, each with what is left to pay. With `onChange` the farmer picks the ones a payment is for, in the order they are paid. */
 export function FarmParts({ parts, value, onChange, error }) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -112,7 +112,7 @@ export function FarmParts({ parts, value, onChange, error }) {
               </View>
               {leftPaise ? <T weight="semi" size={18} color={C.due}>{t('amountLeft', { amount: formatRupees(leftPaise) })}</T> : <><T size={16} color={C.soft}>{formatRupees(costPaise)}</T><StatusTag status="PAID" size={16} /></>}
             </View>
-            {onChange && leftPaise ? <View style={[own.box, on && { backgroundColor: theme.primary, borderColor: theme.primary }]}>{on ? <Icon name="check" size={18} color={C.white} weight={3.4} /> : null}</View> : null}
+            {onChange && leftPaise ? <View style={[own.box, on && { backgroundColor: theme.primary, borderColor: theme.primary }]}>{!on ? null : value.length > 1 ? <T weight="bold" size={17} color={C.white} style={{ lineHeight: 22 }}>{value.indexOf(key) + 1}</T> : <Icon name="check" size={18} color={C.white} weight={3.4} />}</View> : null}
           </>
         );
         return onChange && leftPaise ? (
@@ -130,8 +130,6 @@ export function FarmParts({ parts, value, onChange, error }) {
   );
 }
 const owed = (parts, keys) => parts.filter((p) => keys.includes(p.key)).reduce((sum, p) => sum + p.leftPaise, 0);
-/** A payment for chosen farms can be at most what is left for them. */
-export const tooMuchFor = (parts, keys, paise) => keys.length > 0 && paise > owed(parts, keys);
 
 /** Picking farms for a new payment fills in the amount, unless the farmer typed another one. */
 export function PayForFarms({ parts, value, onChange, amount, onAmount, most }) {
@@ -151,9 +149,50 @@ export function PayForFarms({ parts, value, onChange, amount, onAmount, most }) 
   );
 }
 
+/** Which farm gets how much of a payment, shown before it is saved. Asks when money is over and more than one farm could get it. */
+export function PaySplit({ parts, value, onChange, amountPaise }) {
+  const { t } = useI18n();
+  const name = useFarmName();
+  const { used, extraPaise } = payInOrder(parts, value, amountPaise);
+  if (!amountPaise || !value.length || (value.length === 1 && used.length === 1 && !extraPaise)) return null;
+  const others = parts.filter((p) => p.leftPaise && !value.includes(p.key));
+  if (extraPaise && !others.length) return null; // more than the whole bill
+  return (
+    <View accessibilityLiveRegion="polite" style={own.split}>
+      <T weight="semi" size={17}>{t('payDivided', { amount: formatRupees(amountPaise) })}</T>
+      {used.map((u) => {
+        const leftPaise = parts.find((p) => p.key === u.key).leftPaise - u.amountPaise;
+        return (
+          <View key={u.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ width: 34, alignItems: 'center' }}><FarmPicture farmKey={u.key} size={28} /></View>
+            <View style={{ flex: 1 }}>
+              <T weight="semi" size={17}>{name(u.key)}</T>
+              {leftPaise ? <T size={15} color={C.due}>{t('amountLeft', { amount: formatRupees(leftPaise) })}</T> : <StatusTag status="PAID" size={15} />}
+            </View>
+            <T weight="semi" size={19} color={C.paid}>{formatRupees(u.amountPaise)}</T>
+          </View>
+        );
+      })}
+      {extraPaise ? (
+        <View style={{ gap: 8, paddingTop: 4 }}>
+          <T weight="semi" size={17} color={C.due}>{t('extraMoney', { amount: formatRupees(extraPaise) })}</T>
+          <Choices label={t('extraMoney', { amount: formatRupees(extraPaise) })} value={null} onChange={(key) => onChange([...value, key])} options={others.map((p) => ({ value: p.key, label: name(p.key) }))} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** "Onion ₹720, Grapes ₹280" for the money a payment gave to each farm. Only the name when one farm got it all. */
+export function useGivenLabel() {
+  const name = useFarmName();
+  return (used) => used.map((u) => (used.length > 1 ? `${name(u.key)} ${formatRupees(u.amountPaise)}` : name(u.key))).join(', ');
+}
+
 const own = StyleSheet.create({
   part: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 14, borderWidth: 2.5, borderColor: C.line, backgroundColor: C.white },
   still: { borderColor: C.white },
+  split: { gap: 10, padding: 14, borderRadius: 14, backgroundColor: C.white },
   words: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 }, // a long name on a small phone puts the amount below it
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2.5, borderColor: C.soft, alignItems: 'center', justifyContent: 'center' },
 });

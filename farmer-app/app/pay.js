@@ -3,12 +3,12 @@ import { BackHandler, Platform, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { farmParts, formatRupees, METHODS, todayIST, toPaise } from '@hishob/shared';
+import { farmParts, formatRupees, METHODS, payInOrder, todayIST, toPaise } from '@hishob/shared';
 import { addPayment, useLedger } from '../src/store/store';
 import { useI18n } from '../src/i18n';
 import { C } from '../src/theme';
 import { Cleared } from '../src/ui/Cleared';
-import { PayForFarms, tooMuchFor } from '../src/ui/FarmChoice';
+import { PayForFarms, PaySplit } from '../src/ui/FarmChoice';
 import { CropMeter, useRipening } from '../src/ui/crops';
 import { FarmScene } from '../src/ui/scene';
 import { BillSlip, Button, Choices, DateField, Field, goBack, Page, T, useTheme } from '../src/ui/kit';
@@ -86,13 +86,15 @@ export default function Pay() {
   const { parts } = farmParts(bill);
   const owing = parts.filter((p) => p.leftPaise);
   const forFarms = chosen.filter((key) => owing.some((p) => p.key === key));
+  const { used, extraPaise } = payInOrder(owing, forFarms, amountPaise);
   const type = (v) => { setAmount(v); setErrors({}); };
+  const choose = (keys) => { setForFarms(keys); setErrors({}); };
 
   async function submit() {
-    if (tooMuchFor(owing, forFarms, amountPaise)) { setLeaving(false); return setErrors({ amountPaise: amountPaise > bill.remainingPaise ? 'moreThanDue' : 'moreThanFarm' }); }
+    if (forFarms.length && extraPaise) { setLeaving(false); return setErrors({ amountPaise: amountPaise > bill.remainingPaise ? 'moreThanDue' : 'moreThanFarm' }); }
     setBusy(true);
     const before = share(shop);
-    const result = await addPayment({ purchaseId: id, amountPaise, method, paidOn, note, forFarms });
+    const result = await addPayment({ purchaseId: id, amountPaise, method, paidOn, note, forFarms: used.map((u) => u.key) });
     setBusy(false);
     setLeaving(false);
     if (result.errors) return setErrors(result.errors);
@@ -125,11 +127,12 @@ export default function Pay() {
       {bill.remainingPaise > 0 ? (
         <>
           <BillSlip bill={bill} shopName={shop.name} />
-          {owing.length > 1 ? <PayForFarms parts={parts} value={forFarms} onChange={setForFarms} amount={amount} onAmount={type} most={bill.remainingPaise} /> : null}
+          {owing.length > 1 ? <PayForFarms parts={parts} value={forFarms} onChange={choose} amount={amount} onAmount={type} most={bill.remainingPaise} /> : null}
           <View style={{ gap: 10 }}>
             <Field label={t('howMuch')} prefix="₹" value={amount} onChangeText={type} error={errors.amountPaise} keyboardType="decimal-pad" autoFocus={owing.length < 2} />
             <Choices label={t('howMuch')} value={amount} onChange={type} options={quick} />
           </View>
+          {owing.length > 1 && amountPaise <= bill.remainingPaise ? <PaySplit parts={owing} value={forFarms} onChange={choose} amountPaise={amountPaise} /> : null}
           <View style={{ gap: 8 }}>
             <T weight="semi" size={16}>{t('paidBy')}</T>
             <Choices label={t('paidBy')} value={method} onChange={setMethod} options={METHODS.map((m) => ({ value: m, label: t(m === 'OTHER' ? 'method_OTHER' : m) }))} />

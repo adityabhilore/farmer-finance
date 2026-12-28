@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { CATEGORIES, check, farmParts, formatRupees, itemName, itemSchema, METHODS, SHARED, todayIST, toPaise, UNITS } from '@hishob/shared';
+import { CATEGORIES, check, farmParts, formatRupees, itemName, itemSchema, METHODS, payInOrder, SHARED, todayIST, toPaise, UNITS } from '@hishob/shared';
 import { useLedger, useStore } from '../store/store';
 import { useI18n } from '../i18n';
 import { C, PAPER } from '../theme';
 import { amountOf, BLANK, toSave, useKnownProducts } from './billItems';
 import { CropMeter } from './crops';
-import { FarmPicture, PayForFarms, SPLIT, SplitFields, tooMuchFor, toShares, useFarmLabel, useFarmName, useFarmOptions } from './FarmChoice';
+import { FarmPicture, PayForFarms, PaySplit, SPLIT, SplitFields, toShares, useFarmLabel, useFarmName, useFarmOptions, useGivenLabel } from './FarmChoice';
 import { Icon } from './icons';
 import { BillFilePicker } from './BillFilePicker';
 import { FarmsPicture, PayPicture, ProductPicture, ShopPicture } from './pictures';
@@ -100,6 +100,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
   const farms = useFarmOptions();
   const farmLabel = useFarmLabel();
   const farmName = useFarmName();
+  const givenLabel = useGivenLabel();
   // The pages opened so far. The last one is showing, and Back returns to the one before.
   const [trail, setTrail] = useState([firstShop ? 'kind' : 'shop']);
   const step = trail.at(-1);
@@ -128,6 +129,8 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
   const shop = shopList.find((s) => s.id === shopId);
   const { parts } = farmParts({ items: items.map((i) => ({ ...toSave(i), amountPaise: amountOf(i) })), payments: [] });
   const paidFor = pay === 'some' && parts.length > 1 ? forFarms.filter((key) => parts.some((p) => p.key === key)) : [];
+  const { used, extraPaise } = payInOrder(parts, paidFor, paidPaise);
+  const chooseFarms = (keys) => { setErrors({}); setForFarms(keys); };
 
   const show = (change) => { setErrors({}); setTrail(change); };
   const open = (next) => show((all) => [...all, next]);
@@ -221,7 +224,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
       const amount = toPaise(paid) ?? 0;
       if (amount <= 0) return setErrors({ paid: 'badAmount' });
       if (amount > totalPaise) return setErrors({ paid: 'moreThanDue' });
-      if (tooMuchFor(parts, paidFor, amount)) return setErrors({ paid: 'moreThanFarm' });
+      if (paidFor.length && extraPaise) return setErrors({ paid: 'moreThanFarm' });
     }
     finish('check');
   }
@@ -229,7 +232,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
     setBusy(true);
     const result = await onSave({
       shopId, purchaseDate, billNumber, notes, items: items.map(toSave),
-      payment: pay === 'later' ? null : { amountPaise: paidPaise, method: method ?? 'CASH', paidOn: purchaseDate, forFarms: paidFor },
+      payment: pay === 'later' ? null : { amountPaise: paidPaise, method: method ?? 'CASH', paidOn: purchaseDate, forFarms: used.map((u) => u.key) },
     }, photo);
     if (result?.errors) { setErrors(result.errors); setBusy(false); }
   }
@@ -397,8 +400,9 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
 
     how: () => (
       <>
-        {pay === 'some' && parts.length > 1 ? <PayForFarms parts={parts} value={paidFor} onChange={setForFarms} amount={paid} onAmount={(v) => { setErrors({}); setPaid(v); }} most={totalPaise} /> : null}
+        {pay === 'some' && parts.length > 1 ? <PayForFarms parts={parts} value={paidFor} onChange={chooseFarms} amount={paid} onAmount={(v) => { setErrors({}); setPaid(v); }} most={totalPaise} /> : null}
         {pay === 'some' ? <Field label={t('amountPaid')} hint={`${t('total')}: ${formatRupees(totalPaise)}`} prefix="₹" value={paid} onChangeText={(v) => { setErrors({}); setPaid(v); }} keyboardType="decimal-pad" error={errors.paid} autoFocus={!paid && parts.length < 2} big /> : null}
+        {pay === 'some' && parts.length > 1 && paidPaise <= totalPaise ? <PaySplit parts={parts} value={paidFor} onChange={chooseFarms} amountPaise={paidPaise} /> : null}
         <View style={{ gap: 10 }}>
           {pay === 'some' ? <T weight="semi" size={16}>{t('paidBy')}</T> : null}
           <Tiles label={t('paidBy')}>
@@ -426,7 +430,7 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
             <View style={styles.between}><T weight="semi" color={C.soft}>{t('stepPay')}</T><Edit label={t('stepPay')} onPress={tap(() => open('pay'))} /></View>
             <View style={styles.between}><T weight="semi" size={18}>{t('total')}</T><Money paise={totalPaise} size={24} /></View>
             {paidPaise ? <View style={styles.between}><T size={17}>{`${t('paid')} (${t(method === 'OTHER' ? 'method_OTHER' : method ?? 'CASH')})`}</T><Money paise={paidPaise} size={20} color={C.paid} /></View> : null}
-            {paidFor.length ? <T size={15} color={C.soft}>{t('paidFor', { farms: paidFor.map(farmName).join(', ') })}</T> : null}
+            {used.length ? <T size={15} color={C.soft}>{t('paidFor', { farms: givenLabel(used) })}</T> : null}
             <View style={styles.between}><T weight="bold" size={18}>{t('left')}</T><Money paise={Math.max(0, left)} size={26} color={left > 0 ? C.due : C.paid} /></View>
           </View>
           <DateField label={t('whenBought')} value={purchaseDate} onChange={(d) => { setErrors({}); setDate(d); }} />

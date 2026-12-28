@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  billsWithoutFarm, check, farmParts, farmReport, farmSchema, itemSchema, NO_FARM, SHARED, splitAmount, withBalances, yearlyReport,
+  billsWithoutFarm, check, farmParts, payInOrder, farmReport, farmSchema, itemSchema, NO_FARM, SHARED, splitAmount, withBalances, yearlyReport,
 } from '../src/index.js';
 
 const GRAPE = '00000000-0000-4000-8000-000000000001';
@@ -70,10 +70,25 @@ test('a payment for a farm pays only that farm, and money without a farm is neve
   assert.deepEqual(left([[300, [GRAPE]]]), [0, 600, 100, 0]);
   assert.deepEqual(left([[250, []], [100, [GRAPE]]]), [200, 600, 100, 250]);
   assert.deepEqual(left([[250, undefined]]), [300, 600, 100, 250]); // saved before farms could be chosen
-  assert.deepEqual(left([[450, [GRAPE, ONION]]]), [150, 300, 100, 0]); // half of what these two owe
+  assert.deepEqual(left([[450, [GRAPE, ONION]]]), [0, 450, 100, 0]); // the first one is paid first
+  assert.deepEqual(left([[450, [ONION, GRAPE]]]), [300, 150, 100, 0]);
+  assert.deepEqual(left([[500, [GRAPE, ONION]], [300, [GRAPE]]]), [0, 100, 100, 0]); // the second one could only be for grapes
   assert.deepEqual(left([[300, [GRAPE]], [100, [SHARED]], [50, []]]), [0, 550, 0, 0]); // only onion is left, so it was for onion
   assert.deepEqual(left([[400, [GRAPE]]]), [0, 600, 100, 100]); // more than this farm owed
   assert.deepEqual(left([[400, []], [600, [ONION]]]), [0, 0, 0, 0]); // the whole bill is paid
+});
+
+test('money over goes to the next farm the farmer chose', () => {
+  const parts = [{ key: GRAPE, leftPaise: 300000 }, { key: ONION, leftPaise: 72000 }];
+  const three = [...parts, { key: SHARED, leftPaise: 50000 }];
+  const pay = (list, keys, paise) => { const r = payInOrder(list, keys, paise); return [r.used.map((u) => [u.key, u.amountPaise]), r.extraPaise]; };
+  assert.deepEqual(pay(parts, [ONION], 100000), [[[ONION, 72000], [GRAPE, 28000]], 0]); // only grapes is left
+  assert.deepEqual(pay(parts, [GRAPE, ONION], 100000), [[[GRAPE, 100000]], 0]);
+  assert.deepEqual(pay(three, [ONION], 100000), [[[ONION, 72000]], 28000]); // the farmer must say
+  assert.deepEqual(pay(three, [ONION, SHARED], 100000), [[[ONION, 72000], [SHARED, 28000]], 0]);
+  assert.deepEqual(pay(three, [ONION, SHARED], 130000), [[[ONION, 72000], [SHARED, 50000], [GRAPE, 8000]], 0]);
+  assert.deepEqual(pay(parts, [], 100000), [[], 100000]);
+  assert.deepEqual([...farmParts(threeFarms([[650, [ONION, GRAPE]], [10, []]])).given], [['p0', [{ key: ONION, amountPaise: 60000 }, { key: GRAPE, amountPaise: 5000 }]]]);
 });
 
 test('farm parts add up to the bill for any payments', () => {
