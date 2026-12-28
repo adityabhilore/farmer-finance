@@ -40,6 +40,10 @@
     {
       "key": "noticeId",
       "value": ""
+    },
+    {
+      "key": "helpId",
+      "value": ""
     }
   ],
   "item": [
@@ -193,6 +197,33 @@
               }
             }
           ]
+        },
+        {
+          "name": "Ask support",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/help",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"topic\": \"BILL\",\n  \"text\": \"How do I correct a bill?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         },
         {
           "name": "Delete account (cannot be undone)",
@@ -1214,6 +1245,174 @@
                   "type": "string"
                 }
               ]
+            }
+          }
+        },
+        {
+          "name": "Add farmer",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/farmers",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sunita Patil\",\n  \"mobile\": \"9123456789\",\n  \"village\": \"Ozar\",\n  \"taluka\": \"Niphad\",\n  \"district\": \"Nashik\",\n  \"state\": \"Maharashtra\",\n  \"crop\": \"grape\",\n  \"language\": \"mr\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('farmerId', data.farmer.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Correct details of a farmer",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/admin/farmers/{{farmerId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sunita Patil\",\n  \"mobile\": \"9123456789\",\n  \"village\": \"Pimpalgaon\",\n  \"taluka\": \"Niphad\",\n  \"district\": \"Nashik\",\n  \"state\": \"Maharashtra\",\n  \"crop\": \"grape\",\n  \"language\": \"mr\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete farmer (cannot be undone)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/farmers/{{farmerId}}/delete",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"write the mobile number of this farmer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Help requests",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/help?status=waiting&page=1",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('helpId', data.help[0]?.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "How many wait",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/help/waiting",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Answer and mark as done",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/help/{{helpId}}/done",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"Open the bill and tap Correct.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         }

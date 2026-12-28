@@ -23,4 +23,5 @@ export const purchaseView = ({ farmerId, photoKey, items, payments, ...p }) => (
       shares: i.shares.map((s) => ({ farmId: s.farmId, quantity: Number(s.quantity) })),
     })),
 });
+export const helpView = ({ farmerId, ...h }) => h;
 export const historyView = ({ farmerId, ...h }) => h;

@@ -10,9 +10,10 @@ import { Icon } from '../src/ui/icons';
 import { useSyncText } from '../src/ui/SyncNote';
 import { Button, Choices, Field, Heading, Page, T } from '../src/ui/kit';
 import { SupportCall } from '../src/ui/SupportCall';
+import { SupportChanges } from '../src/ui/SupportChanges';
 import { LANGUAGE_OPTIONS } from './index';
 
-const OPERATION = { bill: 'opBill', payment: 'opPayment', shop: 'opShop', photo: 'opPhoto', profile: 'opProfile', farm: 'opFarm' };
+const OPERATION = { bill: 'opBill', payment: 'opPayment', shop: 'opShop', photo: 'opPhoto', profile: 'opProfile', farm: 'opFarm', help: 'askHelp' };
 
 export default function Settings() {
   const { t, language } = useI18n();
@@ -76,8 +77,13 @@ export default function Settings() {
         {['name', 'village', 'taluka', 'district', 'state'].map((key) => <Field key={key} {...field(key)} />)}
         <Button kind="outline" title={t(saved ? 'detailsSaved' : 'save')} icon={saved ? 'check' : undefined} onPress={saveDetails} />
       </View>
+      <SupportChanges />
       <View style={{ gap: 12 }}>
+        <Heading>{t('help')}</Heading>
+        <Button kind="outline" icon="horn" title={t('askHelp')} onPress={() => router.push('/help')} />
         <SupportCall />
+      </View>
+      <View style={{ gap: 12 }}>
         <Button kind="outline" title={t('changePassword')} onPress={() => router.push('/new-password')} />
         {leaving ? (
           <View style={{ gap: 10 }}>

@@ -6,7 +6,7 @@ import { db } from '../lib/db.js';
 import { config } from '../config.js';
 import { requireUser, signToken } from '../lib/auth.js';
 import { ApiError, parse } from '../lib/errors.js';
-import { removePhoto } from '../lib/photos.js';
+import { removeAccount } from '../lib/account.js';
 import { userView } from '../lib/view.js';
 
 const ROUNDS = config.isTest ? 4 : 11;
@@ -44,13 +44,17 @@ export async function signIn(role, body) {
 const wrongOnly = { skipSuccessfulRequests: true };
 export const loginLimits = [limiter(300, byIp, wrongOnly), limiter(10, byMobile, wrongOnly)];
 
+export async function mobileIsFree(mobile) {
+  if (await db.user.findUnique({ where: { mobile } })) {
+    throw new ApiError(409, 'MOBILE_TAKEN', 'This mobile number already has an account.', { mobile: 'mobileTaken' });
+  }
+}
+
 export const authRoutes = Router();
 
 authRoutes.post('/register', limiter(200, byIp), async (req, res) => {
   const { password, ...details } = parse(registerSchema, req.body);
-  if (await db.user.findUnique({ where: { mobile: details.mobile } })) {
-    throw new ApiError(409, 'MOBILE_TAKEN', 'This mobile number already has an account.', { mobile: 'mobileTaken' });
-  }
+  await mobileIsFree(details.mobile);
   const user = await db.user.create({ data: { ...details, passwordHash: await hashPassword(password) } });
   res.status(201).json(session(user));
 });
@@ -81,33 +85,12 @@ authRoutes.post('/change-password', anyState, async (req, res) => {
   res.json(session(user));
 });
 
-/**
- * Deletes the farmer, every record and every bill photo. Nothing is kept, so it cannot be undone.
- * A temporary password from support is enough, so a farmer without the app can do it on the website.
- */
+// A temporary password from support is enough, so a farmer without the app can do it on the website.
 authRoutes.post('/delete-account', requireUser('FARMER', { allowPasswordChange: true }), limiter(10, (req) => req.user.id), async (req, res) => {
   const { password } = parse(deleteAccountSchema, req.body);
   if (!(await bcrypt.compare(password, req.user.passwordHash))) {
     throw new ApiError(400, 'WRONG_PASSWORD', 'The password is wrong.', { password: 'wrongPassword' });
   }
-  const { id } = req.user;
-  const own = { farmerId: id };
-  const photoKeys = async (client) =>
-    (await client.purchase.findMany({ where: { ...own, photoKey: { not: null } }, select: { photoKey: true } })).map((p) => p.photoKey);
-  // Files go first. If one cannot be deleted, the account stays and the farmer can try again.
-  const removed = new Set(await photoKeys(db));
-  for (const key of removed) await removePhoto(key);
-  const late = await db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id}::uuid FOR UPDATE`; // nothing new can be added from here on
-    const keys = await photoKeys(tx);
-    await tx.history.deleteMany({ where: own });
-    await tx.payment.deleteMany({ where: own });
-    await tx.purchase.deleteMany({ where: own });
-    await tx.farm.deleteMany({ where: own });
-    await tx.shop.deleteMany({ where: own });
-    await tx.user.deleteMany({ where: { id } });
-    return keys.filter((key) => !removed.has(key));
-  }, { timeout: 30_000 });
-  for (const key of late) await removePhoto(key).catch(console.error);
+  await removeAccount(req.user.id);
   res.json({ deleted: true });
 });

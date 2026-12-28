@@ -40,6 +40,11 @@ const SECTIONS = [
       'तुम्ही जोडलेले बिलांचे फोटो आणि PDF.',
       'आपके जोड़े हुए बिल के फोटो और PDF.',
     ],
+    [
+      'The questions you send to Hishob support, and our answers.',
+      'तुम्ही हिशोब सपोर्टला पाठवलेले प्रश्न आणि आमची उत्तरे.',
+      'हिशोब सपोर्ट को भेजे हुए आपके सवाल और हमारे जवाब.',
+    ],
   ],
   [
     ['What we do not take', 'आम्ही काय घेत नाही', 'हम क्या नहीं लेते'],
@@ -80,9 +85,14 @@ const SECTIONS = [
       'ऐप में आपकी दुकानें, बिल और रकम सिर्फ आपके खाते से दिखती हैं. दुकानदार इन्हें नहीं देख सकते.',
     ],
     [
-      'Hishob support can see your account details, so they can help you. Their website does not show your shops, bills or amounts.',
-      'मदत करता यावी म्हणून हिशोब सपोर्टला तुमच्या खात्याची माहिती दिसते. त्यांच्या वेबसाइटवर तुमची दुकाने, बिले किंवा रकमा दिसत नाहीत.',
-      'मदद कर सकें इसलिए हिशोब सपोर्ट को आपके खाते की जानकारी दिखती है. उनकी वेबसाइट पर आपकी दुकानें, बिल या रकम नहीं दिखतीं.',
+      'Hishob support can see your account details and your questions, so they can help you. Their website does not show your shops, bills or amounts.',
+      'मदत करता यावी म्हणून हिशोब सपोर्टला तुमच्या खात्याची माहिती आणि तुमचे प्रश्न दिसतात. त्यांच्या वेबसाइटवर तुमची दुकाने, बिले किंवा रकमा दिसत नाहीत.',
+      'मदद कर सकें इसलिए हिशोब सपोर्ट को आपके खाते की जानकारी और आपके सवाल दिखते हैं. उनकी वेबसाइट पर आपकी दुकानें, बिल या रकम नहीं दिखतीं.',
+    ],
+    [
+      'When you ask, support can open an account for you, correct your details, give you a new password or delete your account. You see what they changed in the app, under Settings.',
+      'तुम्ही सांगितल्यास सपोर्ट तुमचे खाते उघडू शकतो, माहिती दुरुस्त करू शकतो, नवीन पासवर्ड देऊ शकतो किंवा खाते मिटवू शकतो. त्यांनी काय बदलले ते ॲपमध्ये सेटिंगमध्ये दिसते.',
+      'आपके कहने पर सपोर्ट आपका खाता खोल सकता है, जानकारी सुधार सकता है, नया पासवर्ड दे सकता है या खाता मिटा सकता है. उन्होंने क्या बदला, यह ऐप में सेटिंग में दिखता है.',
     ],
     [
       'The companies that run our server and store bill photos keep the information for us. They may use it only for this work.',

@@ -6,6 +6,7 @@ const ICONS = {
   farmers: 'M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.500 2.700-5.500 6.500-5.500s6.500 2 6.500 5.500M16 5a3.200 3.200 0 0 1 0 6.200M18 14.800c2.200.700 3.500 2.500 3.500 5.200',
   messages: 'M4 10v4h3l9 4.500v-13L7 10zM8.500 14.800l1.300 4.700h2.700l-1.300-3.300M19 9.500c1 1.500 1 3.500 0 5',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  help: 'M12 20.500a8.500 8.500 0 1 0-7.400-4.300L3.500 20.500l4.300-1.100A8.500 8.500 0 0 0 12 20.500zM9.800 9.700a2.300 2.300 0 1 1 3.300 2.100c-.700.400-1.100.900-1.100 1.700M12 16.300h.010',
   activity: 'M12 20.500a8.500 8.500 0 1 0-8.200-6.300M12 7v5l3.500 2M3.500 9.500v4.800h4.800',
   menu: 'M4 7h16M4 12h16M4 17h16',
   close: 'M6 6l12 12M18 6 6 18',
@@ -29,6 +30,8 @@ export const Problem = ({ children }) => (children ? <p role="alert" className="
 const WRONG = {
   required: 'Fill this in.',
   tooLong: 'This is too long.',
+  badMobile: 'Write a 10-digit mobile number.',
+  mobileTaken: 'Another account already uses this number.',
   badPhone: 'Write a phone number, for example 98765 43210.',
   badDate: 'Choose a date.',
   pastDate: 'Choose today or a later day.',

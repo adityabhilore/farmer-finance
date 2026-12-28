@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from './api.js';
 import { useLoad } from './useLoad.js';
-import { Confirm, day, Pager, Problem } from './ui.jsx';
+import { FarmerForm, TemporaryPassword } from './FarmerForm.jsx';
+import { Question } from './Help.jsx';
+import { Confirm, day, Icon, NAMES, Pager, Problem } from './ui.jsx';
 
 const lastDay = (iso) => (iso ? day(iso) : 'Never');
 const State = ({ on }) => <span className={`font-semibold ${on ? 'text-paid' : 'text-due'}`}>{on ? 'Active' : 'Paused'}</span>;
@@ -28,14 +30,17 @@ export function Farmers() {
   const district = params.get('district');
   return (
     <div className="space-y-5">
-      <h1 className="text-4xl">Farmers{data && ` (${data.total})`}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-4xl">Farmers{data && ` (${data.total})`}</h1>
+        <Link to="/farmers/new" className="btn btn-main"><Icon name="plus" />Add a farmer</Link>
+      </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grow font-semibold sm:max-w-sm">Search by name, mobile, village or taluka
           <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} className="field mt-1 font-normal" />
         </label>
         <label className="font-semibold">Account
           <select value={params.get('status') ?? ''} onChange={(e) => change('status', e.target.value)} className="field mt-1 font-normal">
-            <option value="">All</option><option value="active">Active</option><option value="paused">Paused</option>
+            <option value="">All</option><option value="active">Active</option><option value="paused">Paused</option><option value="quiet">Not opened for 30 days</option>
           </select>
         </label>
         {district && <button className="btn" onClick={() => change('district', '')}>Only {district}: show all districts</button>}
@@ -66,46 +71,81 @@ export function Farmers() {
 }
 
 const ACTIONS = {
-  reset: { title: 'Reset password', text: 'Their old password stops working and they are signed out. You get a temporary password to tell them, and they must choose a new one before any record opens. The reset appears in their history.' },
+  reset: { title: 'Reset password', text: 'Their old password stops working and they are signed out. You get a temporary password to tell them, and they must choose a new one before any record opens. They can see in the app that support did this.' },
   pause: { title: 'Pause account', text: 'They are signed out and cannot sign in until you turn the account on again. Their records are kept.' },
   resume: { title: 'Turn account on', text: 'They can sign in again with the same password.' },
 };
 
 export function Farmer() {
   const { id } = useParams();
+  const go = useNavigate();
   const { data, error, setData } = useLoad(`/farmers/${id}`);
   const [action, setAction] = useState(null);
   const [password, setPassword] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [typed, setTyped] = useState(''); // the mobile number, before deleting
   if (error) return <Problem>{error}</Problem>;
   if (!data) return <p>Loading</p>;
   const f = data.farmer;
+  const update = ({ farmer }) => setData({ ...data, farmer });
   async function run() {
     if (action === 'reset') setPassword((await api(`/farmers/${id}/reset-password`, { method: 'POST' })).temporaryPassword);
-    else setData(await api(`/farmers/${id}/status`, { method: 'POST', body: { isActive: action === 'resume' } }));
+    else update(await api(`/farmers/${id}/status`, { method: 'POST', body: { isActive: action === 'resume' } }));
   }
-  const details = [['Mobile', f.mobile], ['Village', f.village], ['Taluka', f.taluka], ['District', f.district], ['State', f.state], ['Joined', day(f.createdAt)], ['Last opened', lastDay(f.lastSeenAt)], ['Account', <State key="s" on={f.isActive} />]];
+  const details = [
+    ['Mobile', f.mobile], ['Village', f.village], ['Taluka', f.taluka], ['District', f.district], ['State', f.state], ['Main crop', NAMES[f.crop]],
+    ['Language', NAMES[f.language]], ['Joined', day(f.createdAt)], ['Last opened', lastDay(f.lastSeenAt)], ['Account', <State key="s" on={f.isActive} />],
+  ];
   return (
     <div className="space-y-8">
       <div>
         <Link to="/farmers" className="link">All farmers</Link>
-        <h1 className="mt-2 text-4xl">{f.name}</h1>
+        <h1 className="mt-2 text-4xl break-words">{f.name}</h1>
+        {f.mustChangePassword && <p className="mt-2 text-lg">They have a temporary password and have not chosen their own yet.</p>}
       </div>
-      <dl className="grid max-w-3xl gap-x-10 sm:grid-cols-2">
-        {details.map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-b border-line py-3"><dt className="text-soft">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
-      </dl>
-      <p className="max-w-2xl text-soft">Shops, bills and amounts belong to the farmer. They are not shown to admins.</p>
-      {password && (
-        <div role="status" className="max-w-xl border-l-8 border-paid bg-white p-5">
-          <p className="font-semibold">Temporary password for {f.name}</p>
-          <p className="my-1 font-sign text-4xl tracking-wider">{password}</p>
-          <p>Tell it to them now. It is not shown again after you leave this page.</p>
-        </div>
+      {editing ? (
+        <section className="space-y-3">
+          <p className="max-w-2xl">Only correct what the farmer asked for. They see each change in the app. A new mobile number is also their new sign-in number.</p>
+          <FarmerForm start={f} action="Save details" save={async (body) => { update(await api(`/farmers/${id}`, { method: 'PUT', body })); setEditing(false); }}>
+            <button type="button" className="btn btn-plain" onClick={() => setEditing(false)}>Go back</button>
+          </FarmerForm>
+        </section>
+      ) : (
+        <>
+          <dl className="grid max-w-3xl gap-x-10 sm:grid-cols-2">
+            {details.map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-b border-line py-3"><dt className="text-soft">{label}</dt><dd className="min-w-0 font-semibold break-words">{value}</dd></div>)}
+          </dl>
+          {password && <TemporaryPassword name={f.name}>{password}</TemporaryPassword>}
+          <div className="flex flex-wrap gap-3">
+            <button className="btn btn-main" onClick={() => setEditing(true)}>Correct details</button>
+            <button className="btn" onClick={() => setAction('reset')}>Reset password</button>
+            {f.isActive ? <button className="btn btn-due" onClick={() => setAction('pause')}>Pause account</button> : <button className="btn" onClick={() => setAction('resume')}>Turn account on</button>}
+          </div>
+          {data.help.length > 0 && (
+            <section className="max-w-3xl">
+              <h2 className="mb-3 text-2xl">Help requests</h2>
+              <ul className="space-y-4">{data.help.map((h) => <Question key={h.id} of={h} />)}</ul>
+              {data.help.some((h) => !h.doneAt) && <p className="mt-3"><Link to="/help" className="link">Answer in help requests</Link></p>}
+            </section>
+          )}
+          <p className="max-w-2xl text-soft">Shops, bills and amounts belong to the farmer. They are not shown to admins.</p>
+          <section className="max-w-3xl border-t border-line pt-6">
+            <h2 className="text-2xl">Delete account</h2>
+            <p className="mt-1 mb-3">Only when the farmer asks for it. They can also do it themselves, in the app or on the website.</p>
+            <button className="btn btn-due" onClick={() => { setTyped(''); setAction('delete'); }}>Delete account</button>
+          </section>
+        </>
       )}
-      <div className="flex flex-wrap gap-3">
-        <button className="btn" onClick={() => setAction('reset')}>Reset password</button>
-        {f.isActive ? <button className="btn btn-due" onClick={() => setAction('pause')}>Pause account</button> : <button className="btn" onClick={() => setAction('resume')}>Turn account on</button>}
-      </div>
-      {action && <Confirm title={ACTIONS[action].title} action={ACTIONS[action].title} danger={action === 'pause'} run={run} onClose={() => setAction(null)}>{ACTIONS[action].text}</Confirm>}
+      {action === 'delete' ? (
+        <Confirm title="Delete account" action="Delete forever" danger onClose={() => setAction(null)}
+          run={async () => { await api(`/farmers/${id}/delete`, { method: 'POST', body: { mobile: typed } }); go('/farmers'); }}>
+          <p>This deletes {f.name} with every shop, bill, payment and photo. <b>Nobody can bring it back.</b> Ask the farmer first if they wrote down what they still have to pay.</p>
+          <p className="mt-3">If Hishob is still on their phone, they must sign out there too.</p>
+          <label className="mt-4 block font-semibold">Type their mobile number to delete
+            <input name="confirm" inputMode="tel" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className="field mt-1 font-normal" />
+          </label>
+        </Confirm>
+      ) : action && <Confirm title={ACTIONS[action].title} action={ACTIONS[action].title} danger={action === 'pause'} run={run} onClose={() => setAction(null)}>{ACTIONS[action].text}</Confirm>}
     </div>
   );
 }

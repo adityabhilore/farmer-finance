@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
 import {
-  billFarmsSchema, check, correctionSchema, dashboard, farmSchema, lineAmount, MAX_PAISE, paymentSchema,
+  billFarmsSchema, check, correctionSchema, dashboard, farmSchema, helpSchema, lineAmount, MAX_PAISE, MAX_WAITING_HELP, paymentSchema,
   purchaseSchema, shopSchema, shopSummaries, voidSchema, withBalances,
 } from '@hishob/shared';
 import * as local from './db';
@@ -11,7 +11,7 @@ import { request, RequestError } from './api';
 import { dropToken, readToken, saveToken } from './token';
 import { dropPhoto, keepPhoto, photoForm } from './files';
 
-const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], outbox: [], problems: [], notices: [], hiddenNotices: [], lastSync: null };
+const EMPTY = { shops: [], farms: [], purchases: [], payments: [], history: [], help: [], outbox: [], problems: [], notices: [], hiddenNotices: [], lastSync: null };
 
 export const useStore = create(() => ({
   ready: false, language: 'mr', token: null, user: null, signedOut: false, accountDeleted: false,
@@ -93,11 +93,10 @@ export async function setLanguage(language) {
   if (get().user) await updateProfile({ language });
 }
 export async function updateProfile(changes) {
-  const user = { ...get().user, ...changes };
-  set({ user });
   const op = await local.saveChange({}, { method: 'PATCH', path: '/auth/me', body: changes, label: 'profile' });
-  await local.setKv('user', user);
-  set((s) => ({ outbox: [...s.outbox, op] }));
+  // Both at once, so the details that a sync brings in can never undo a change that is still to be sent.
+  set((s) => ({ user: { ...s.user, ...changes }, outbox: [...s.outbox, op] }));
+  await local.setKv('user', get().user);
   sync();
 }
 
@@ -248,6 +247,18 @@ export async function cancelEntry(kind, id, reason) {
   return { id };
 }
 
+/** A question to Hishob support. It waits on the phone until there is internet. */
+export async function askHelp(input) {
+  const { data, errors } = check(helpSchema, { ...input, id: Crypto.randomUUID() });
+  if (errors) return { errors };
+  if (get().help.filter((h) => !h.doneAt).length >= MAX_WAITING_HELP) return { errors: { form: 'HELP_FULL' } };
+  await commit(
+    { help: [{ ...data, answer: null, doneAt: null, createdAt: now() }] },
+    { method: 'POST', path: '/help', body: data, label: 'help' },
+  );
+  return { id: data.id };
+}
+
 /** True for a PDF picked on this phone. Some phones give no type, only the name. */
 export const isPdf = (asset) => asset.mimeType === 'application/pdf' || /\.pdf$/i.test(asset.name ?? '');
 export async function addPhoto(billId, asset) {
@@ -304,11 +315,15 @@ async function runSync() {
       const snapshot = await request('GET', '/snapshot', { token });
       if (get().token !== token) return;
       if (get().outbox.length) continue; // something was added meanwhile: send it first
-      const { shops, farms, purchases, payments, history, notices, info, takenAt } = snapshot;
-      set({ shops, farms, purchases, payments, history, notices, lastSync: takenAt, offline: false });
+      const { user, shops, farms, purchases, payments, history, help, notices, info, takenAt } = snapshot;
+      // Support may have corrected the farmer's details.
+      const language = user.language === get().user.language ? get().language : user.language;
+      set({ user, language, shops, farms, purchases, payments, history, help, notices, lastSync: takenAt, offline: false });
       await local.replaceRecords(snapshot);
       // An entry saved while the copy was being replaced must not be lost from the phone.
       if (get().outbox.length) continue;
+      await local.setKv('user', user);
+      await local.setKv('language', language);
       await local.setKv('notices', notices);
       await saveInfo(info);
       await local.setKv('lastSync', takenAt);
@@ -320,10 +335,10 @@ async function runSync() {
     else set({ offline: true });
   }
 }
-/** Closes a message on this phone. Messages that are over are forgotten. */
+/** Closes a message or an answer on this phone. Those that are over are forgotten. */
 export async function hideNotice(id) {
-  const { notices, hiddenNotices } = get();
-  const hidden = [...hiddenNotices.filter((old) => notices.some((n) => n.id === old)), id];
+  const { notices, help, hiddenNotices } = get();
+  const hidden = [...hiddenNotices.filter((old) => [...notices, ...help].some((n) => n.id === old)), id];
   set({ hiddenNotices: hidden });
   await local.setKv('hiddenNotices', hidden);
 }

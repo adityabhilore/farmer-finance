@@ -15,6 +15,9 @@ export const settingsSchema = z.object({
 });
 export const SETTINGS = Object.keys(settingsSchema.shape);
 
+/** Closes a question from a farmer. The answer can be left out, for example after a phone call. */
+export const answerSchema = z.object({ answer: line(500) });
+
 /** Who gets a message. An empty list means everyone. */
 export const audienceSchema = z.object({
   districts: z.array(z.string().min(1).max(80)).max(100).default([]),

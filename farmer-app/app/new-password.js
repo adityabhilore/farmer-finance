@@ -39,6 +39,7 @@ export default function NewPassword() {
       <Field {...field('newPassword')} hint={t('passwordHint')} />
       <ErrorText code={errors.form} />
       <Button title={t('changePassword')} onPress={submit} busy={state === 'busy'} />
+      {forced ? <Button kind="quiet" title={t('readPolicy')} onPress={() => router.push('/privacy')} /> : null}
     </Page>
   );
 }

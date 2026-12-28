@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import {
-  billFarmsSchema, correctionSchema, dashboard, farmReport, farmSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, monthlyReport,
+  billFarmsSchema, correctionSchema, dashboard, farmReport, farmSchema, helpSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, MAX_WAITING_HELP, monthlyReport,
   paymentSchema, purchaseSchema, shopSchema, shopSummaries, splitIsRight, todayIST, voidSchema, withBalances, yearlyReport,
 } from '@hishob/shared';
 import { db } from '../lib/db.js';
@@ -14,7 +14,7 @@ import { requireUser } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
 import { photoLink, removePhoto, savePhoto } from '../lib/photos.js';
 import { takeTurns } from '../lib/turns.js';
-import { farmView, historyView, paymentView, purchaseView, shopView } from '../lib/view.js';
+import { farmView, helpView, historyView, paymentView, purchaseView, shopView, userView } from '../lib/view.js';
 
 export const recordRoutes = Router();
 recordRoutes.use(requireUser('FARMER'));
@@ -107,15 +107,33 @@ const loadFarms = async (farmerId) => (await db.farm.findMany({ where: { farmerI
 // ---- Everything at once, for the phone's offline copy
 
 recordRoutes.get('/snapshot', inTurn(async (req, res) => {
-  const [[shops, purchases, payments], farms, history, notices, info] = await Promise.all([
+  const [[shops, purchases, payments], farms, history, help, notices, info] = await Promise.all([
     loadLedger(req.user.id),
     loadFarms(req.user.id),
     db.history.findMany({ where: { farmerId: req.user.id }, orderBy: { createdAt: 'asc' } }),
+    db.helpRequest.findMany({ where: { farmerId: req.user.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
     noticesFor(req.user),
     readSettings(),
   ]);
-  res.json({ shops, farms, purchases, payments, history: history.map(historyView), notices, info, takenAt: new Date() });
+  res.json({
+    user: userView(req.user), shops, farms, purchases, payments,
+    history: history.map(historyView), help: help.map(helpView), notices, info, takenAt: new Date(),
+  });
 }));
+
+// ---- Questions to support
+
+recordRoutes.post('/help', async (req, res) => {
+  const data = parse(helpSchema, req.body);
+  const farmerId = req.user.id;
+  const { row, status } = await saveOnce('helpRequest', data.id, farmerId, async (tx) => {
+    if ((await tx.helpRequest.count({ where: { farmerId, doneAt: null } })) >= MAX_WAITING_HELP) {
+      throw new ApiError(409, 'HELP_FULL', 'Wait for an answer to your earlier questions first.');
+    }
+    return tx.helpRequest.create({ data: { ...data, farmerId } });
+  });
+  res.status(status).json({ help: helpView(row) });
+});
 
 // ---- Shops
 

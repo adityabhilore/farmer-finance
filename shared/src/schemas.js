@@ -51,6 +51,9 @@ export const profileSchema = registerSchema
   .omit({ mobile: true, password: true })
   .extend({ crop: z.enum(CROPS), language: z.enum(LANGUAGES) })
   .partial();
+/** The details of a farmer when an admin adds or corrects an account. */
+export const farmerSchema = registerSchema.omit({ password: true }).extend({ crop: z.enum(CROPS), language: z.enum(LANGUAGES) });
+export const deleteFarmerSchema = farmerSchema.pick({ mobile: true });
 export const changePasswordSchema = z.object({ currentPassword: text(200), newPassword: password });
 export const deleteAccountSchema = loginSchema.pick({ password: true });
 
@@ -131,6 +134,15 @@ export const paymentSchema = z.object({ purchaseId: id, ...paymentFields });
 /** Chooses farms for a saved bill: one entry per product, in the order of the bill. */
 export const billFarmsSchema = z.object({ operationId: id.optional(), items: z.array(z.object(farmUse)).min(1).max(50) });
 export const voidSchema = z.object({ operationId: id.optional(), reason: text(300, 'needReason') });
+
+export const HELP_TOPICS = ['BILL', 'PAYMENT', 'DETAILS', 'APP', 'OTHER'];
+/** How many questions of one farmer can wait at the same time. */
+export const MAX_WAITING_HELP = 5;
+export const helpSchema = z.object({
+  id: id.optional(),
+  topic: z.enum(HELP_TOPICS, { error: 'chooseOne' }),
+  text: optionalText(500),
+}).refine((h) => h.topic !== 'OTHER' || h.text, { path: ['text'], error: 'required' });
 
 /** Runs a schema and returns { data } or { errors: { 'items.0.productName': 'required' } }. */
 export function check(schema, value) {
