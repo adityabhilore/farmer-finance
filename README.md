@@ -49,8 +49,9 @@ To open the app on a phone, connect it to the same Wi-Fi and allow Node.js throu
 - **Cost per farm.** A farmer can add farms (grapes, onion, any crop) and say which farm each product was for, divide it between farms by quantity, or mark it for all farms. This only splits what products cost. What is still owed is always kept per shop.
 - **Nothing is changed in secret.** Corrections and cancellations need a reason and stay in the bill's history. The first bill total is always kept.
 - **A farmer can delete the whole account,** in the app or on the website. With their password, this deletes every record and bill photo for good.
-- **Offline first.** Entries are saved on the phone, then sent in order when there is internet. Every entry has its own id, so sending it twice saves it once.
+- **Offline first.** Entries are saved on the phone, then sent in order when there is internet. Every entry has its own id, so sending it twice saves it once, even when both copies arrive together.
 - **Privacy.** The API only returns a farmer's records to that farmer. Admins see account details and counts, never shops, bills or amounts.
+- **Many farmers at once.** Passwords are checked beside the main thread, requests wait for a free database connection (up to 20 per server), and a lost connection fails one request, not the server. Tested with 100 farmers at the same moment on one computer.
 
 ## Tests
 
@@ -66,7 +67,7 @@ Run `npm audit` before each release, and never `npm audit fix --force`: it insta
 
 ## Before real farmers use it
 
-1. Host PostgreSQL and the API over HTTPS with `NODE_ENV=production`, a new `JWT_SECRET`, and `CORS_ORIGINS` set to the admin site's address. With `NODE_ENV=production` the API expects exactly one proxy in front of it.
+1. Host PostgreSQL (it must allow at least 25 connections) and the API over HTTPS with `NODE_ENV=production`, a new `JWT_SECRET`, and `CORS_ORIGINS` set to the admin site's address. With `NODE_ENV=production` the API expects exactly one proxy in front of it.
 2. Fill in the three `CLOUDINARY_` values. Without them, bill photos and PDFs are saved in `backend/uploads`. Then add a PDF to a bill and open it: some Cloudinary accounts block PDFs until PDF delivery is allowed in the Security settings.
 3. Set `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_SUPPORT_PHONE` for the app and `VITE_API_URL` for the admin site before building them.
 4. Set up daily database backups, and delete old ones after a fixed time, because a deleted account is still in them.

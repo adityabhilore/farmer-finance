@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt'; // the native one: it works beside the main thread, so sign-ins do not hold up other farmers
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { changePasswordSchema, deleteAccountSchema, loginSchema, profileSchema, registerSchema } from '@hishob/shared';
 import { db } from '../lib/db.js';
@@ -14,12 +14,13 @@ export const hashPassword = (password) => bcrypt.hash(password, ROUNDS);
 // Compared against when the mobile number is unknown, so both cases take the same time.
 const decoyHash = hashPassword('no-such-farmer');
 
-const limiter = (limit, keyGenerator) =>
+const limiter = (limit, keyGenerator, options) =>
   rateLimit({
     windowMs: 15 * 60_000,
     limit,
     keyGenerator,
     skip: () => config.isTest,
+    ...options,
     handler: (_req, _res, next) =>
       next(new ApiError(429, 'TOO_MANY_TRIES', 'Too many tries. Wait 15 minutes and try again.')),
   });
@@ -38,11 +39,14 @@ export async function signIn(role, body) {
   if (!user.isActive) throw new ApiError(403, 'ACCOUNT_PAUSED', 'This account is paused. Contact support.');
   return session(user);
 }
-export const loginLimits = [limiter(60, byIp), limiter(10, byMobile)];
+// Many phones can share one internet address (village Wi-Fi, mobile companies), so the limit for an address is wide
+// and only wrong tries count. Each mobile number has its own small limit.
+const wrongOnly = { skipSuccessfulRequests: true };
+export const loginLimits = [limiter(300, byIp, wrongOnly), limiter(10, byMobile, wrongOnly)];
 
 export const authRoutes = Router();
 
-authRoutes.post('/register', limiter(20, byIp), async (req, res) => {
+authRoutes.post('/register', limiter(200, byIp), async (req, res) => {
   const { password, ...details } = parse(registerSchema, req.body);
   if (await db.user.findUnique({ where: { mobile: details.mobile } })) {
     throw new ApiError(409, 'MOBILE_TAKEN', 'This mobile number already has an account.', { mobile: 'mobileTaken' });
