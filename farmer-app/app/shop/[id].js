@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { setShopHidden, useLedger } from '../../src/store/store';
+import { setShopHidden, useLedger, useStore } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
 import { C } from '../../src/theme';
 import { CropMeter } from '../../src/ui/crops';
-import { BigMoney, BillSlip, Button, Heading, Money, Page, PaidBar, T, useTheme } from '../../src/ui/kit';
+import { BigMoney, BillSlip, Button, goBack, Heading, Money, Page, PaidBar, T, useTheme } from '../../src/ui/kit';
 import { Entries } from '../../src/ui/Entries';
 
 export default function Shop() {
@@ -12,9 +13,12 @@ export default function Shop() {
   const { crop } = useTheme();
   const { id } = useLocalSearchParams();
   const { shopList, bills } = useLedger();
+  const purchases = useStore((s) => s.purchases);
+  const [showCancelled, setShowCancelled] = useState(false);
   const shop = shopList.find((s) => s.id === id);
   if (!shop) return <Page title={t('shops')}><T>{t('gone')}</T></Page>;
   const own = bills.filter((b) => b.shopId === id);
+  const cancelled = purchases.filter((b) => b.shopId === id && b.voidedAt).sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate));
   const contact = [shop.ownerName, shop.address].filter(Boolean).join(', ');
   return (
     <Page
@@ -47,10 +51,17 @@ export default function Shop() {
       {own.some((b) => b.payments.length) ? (
         <View style={{ gap: 10 }}><Heading>{t('payments')}</Heading><Entries bills={own} only="payments" /></View>
       ) : null}
+      {showCancelled ? (
+        <View style={{ gap: 10 }}>
+          <Heading>{t('cancelledBills')}</Heading>
+          {cancelled.map((bill) => <BillSlip key={bill.id} bill={{ ...bill, status: 'CANCELLED' }} shopName={shop.name} />)}
+        </View>
+      ) : null}
       <View style={{ gap: 6 }}>
+        {cancelled.length && !showCancelled ? <Button kind="quiet" title={`${t('cancelledBills')} (${cancelled.length})`} onPress={() => setShowCancelled(true)} /> : null}
         <Button kind="quiet" title={t('editShop')} onPress={() => router.push(`/shop/edit?id=${id}`)} />
         {shop.archivedAt ? <Button kind="quiet" title={t('showShop')} onPress={() => setShopHidden(shop, false)} />
-          : shop.remainingPaise === 0 ? <Button kind="quiet" title={t('hideShop')} onPress={async () => { await setShopHidden(shop, true); router.back(); }} /> : null}
+          : shop.remainingPaise === 0 ? <Button kind="quiet" title={t('hideShop')} onPress={async () => { await setShopHidden(shop, true); goBack('/shops'); }} /> : null}
       </View>
     </Page>
   );

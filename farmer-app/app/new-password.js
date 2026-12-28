@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { changePasswordSchema, check } from '@hishob/shared';
 import { changePassword, useStore } from '../src/store/store';
 import { useI18n } from '../src/i18n';
-import { Button, ErrorText, Field, Page, T } from '../src/ui/kit';
+import { Button, ErrorText, Field, goBack, Page, T } from '../src/ui/kit';
 
 export default function NewPassword() {
   const { t } = useI18n();
@@ -30,7 +30,7 @@ export default function NewPassword() {
     }
   }
   if (state === 'done') {
-    return <Page title={t('passwordChanged')}><Button title={t('done')} onPress={() => router.back()} /></Page>;
+    return <Page title={t('passwordChanged')}><Button title={t('done')} onPress={() => goBack()} /></Page>;
   }
   return (
     <Page title={t(forced ? 'newPasswordTitle' : 'changePassword')}>

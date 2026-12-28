@@ -2,7 +2,6 @@
 // When no shop is left to pay, a pair of bullocks comes. The words and the button are there from the start.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatRupees } from '@hishob/shared';
@@ -10,7 +9,7 @@ import { useI18n } from '../i18n';
 import { C, POLA } from '../theme';
 import { CropMeter, useRipening } from './crops';
 import { Burst, keys, move, steps } from './gulal';
-import { Button, T, useTheme } from './kit';
+import { Button, goBack, T, useTheme } from './kit';
 import { Bullock, Toran } from './pola';
 import { FarmScene } from './scene';
 
@@ -172,7 +171,7 @@ export function Cleared({ amountPaise, before, shop, all, many }) {
         {all && many ? <T size={18} weight="bold">{t('allShopsClear')}</T> : null}
         <T size={17}>{t('paymentSaved', { amount: formatRupees(amountPaise) })}</T>
         {shop.paidPaise !== amountPaise ? <T size={17}>{t('paidInAll', { amount: formatRupees(shop.paidPaise) })}</T> : null}
-        <Button title={t('done')} onPress={() => router.back()} style={{ marginTop: 10 }} />
+        <Button title={t('done')} onPress={() => goBack()} style={{ marginTop: 10 }} />
       </View>
     </View>
   );

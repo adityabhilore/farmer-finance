@@ -1,10 +1,10 @@
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { useStore } from '../store/store';
+import { sync, useStore } from '../store/store';
 import { useI18n } from '../i18n';
 import { C } from '../theme';
 import { Icon } from './icons';
-import { T } from './kit';
+import { Button, T } from './kit';
 
 export function useSyncText() {
   const { t } = useI18n();
@@ -16,13 +16,27 @@ export function useSyncText() {
   return { text: t('backedUp'), good: true };
 }
 
+/** After signing in on this phone, until the farmer's records have arrived. Without it an old farmer would think that everything is lost. */
+function NotHereYet() {
+  const { t } = useI18n();
+  const { offline, syncing } = useStore();
+  return (
+    <View style={{ gap: 10, backgroundColor: C.white, borderLeftWidth: 5, borderLeftColor: C.soft, padding: 16 }} accessibilityLiveRegion="polite">
+      <T weight="bold" size={20}>{t(offline ? 'notHereTitle' : 'gettingRecords')}</T>
+      {offline ? <><T>{t('notHereText')}</T><Button kind="outline" title={t('tryAgain')} busy={syncing} onPress={sync} /></> : null}
+    </View>
+  );
+}
+
 /** Speaks up only when the farmer should know something about their backup. */
 export function SyncNote() {
   const { t } = useI18n();
   const problems = useStore((s) => s.problems.length);
   const offline = useStore((s) => s.offline);
   const signedOut = useStore((s) => s.signedOut);
+  const here = useStore((s) => s.lastSync);
   const { text } = useSyncText();
+  if (!here && !problems && !signedOut) return <NotHereYet />;
   if (!problems && !offline && !signedOut) return null;
   const urgent = problems > 0 || signedOut;
   return (

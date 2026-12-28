@@ -58,6 +58,9 @@ const S = {
   seeAll: ['See all bills', 'सर्व बिलं पहा', 'सभी बिल देखें'],
   thisMonth: ['This month', 'या महिन्यात', 'इस महीने'],
   gettingRecords: ['Getting your records', 'तुमच्या नोंदी आणत आहे', 'आपके रिकॉर्ड लाए जा रहे हैं'],
+  notHereTitle: ['Your records are not on this phone yet', 'तुमच्या नोंदी अजून या फोनवर आल्या नाहीत', 'आपके रिकॉर्ड अभी इस फोन पर नहीं आए'],
+  notHereText: ['They are safe. They come by themselves as soon as there is good internet.', 'त्या सुरक्षित आहेत. चांगले इंटरनेट मिळताच त्या आपोआप येतील.', 'वे सुरक्षित हैं. अच्छा इंटरनेट मिलते ही वे अपने आप आ जाएंगे.'],
+  tryAgain: ['Try again', 'पुन्हा प्रयत्न करा', 'फिर से कोशिश करें'],
   noBillsTitle: ['Your first bill goes here', 'तुमचे पहिले बिल इथे दिसेल', 'आपका पहला बिल यहां दिखेगा'],
   noBillsText: ['Add a bill from any shop, even if you paid in full.', 'कोणत्याही दुकानाचे बिल जोडा, पूर्ण पैसे दिले असले तरीही.', 'किसी भी दुकान का बिल जोड़ें, भले ही पूरा पैसा दे दिया हो.'],
 
@@ -198,6 +201,7 @@ const S = {
   checkBalance: ['Check with shop’s balance', 'दुकानाच्या हिशोबाशी जुळवा', 'दुकान के हिसाब से मिलाएं'],
   hideShop: ['Hide this shop', 'हे दुकान लपवा', 'यह दुकान छिपाएं'],
   showShop: ['Show this shop again', 'हे दुकान पुन्हा दाखवा', 'यह दुकान फिर दिखाएं'],
+  cancelledBills: ['Cancelled bills', 'रद्द केलेली बिलं', 'रद्द किए गए बिल'],
   hiddenShops: ['Hidden shops', 'लपवलेली दुकाने', 'छिपी दुकानें'],
   call: ['Call', 'फोन करा', 'फोन करें'],
 

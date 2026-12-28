@@ -101,7 +101,7 @@ export default function Bill() {
   const [bill] = withBalances([{ ...raw, voidedAt: null }], payments);
   const history = allHistory.filter((h) => h.purchaseId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const method = (m) => t(m === 'OTHER' ? 'method_OTHER' : m);
-  const paper = cancelled ? '#DDE0DA' : PAPER[bill.status];
+  const paper = PAPER[cancelled ? 'CANCELLED' : bill.status];
   const cancel = (kind, entryId) => async (reason) => {
     const result = await cancelEntry(kind, entryId, reason);
     if (!result.errors) setCancelling(null);

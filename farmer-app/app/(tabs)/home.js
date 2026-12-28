@@ -19,7 +19,7 @@ const TILE = 128;
 /** One shop as one fruit, with its name and balance on a tag below. */
 function ShopFruit({ shop, crop, lines }) {
   const { t } = useI18n();
-  const clear = shop.remainingPaise === 0;
+  const clear = shop.billCount > 0 && shop.remainingPaise === 0;
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,7 +30,7 @@ function ShopFruit({ shop, crop, lines }) {
       <CropMeter crop={crop} ratio={shop.purchasedPaise ? shop.paidPaise / shop.purchasedPaise : 0} width={104} />
       <View style={{ width: TILE - 10, backgroundColor: C.white, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6, marginTop: 4, alignItems: 'center' }}>
         <T size={14} weight="semi" numberOfLines={2} style={{ textAlign: 'center', lineHeight: 18, minHeight: 18 * lines }}>{shop.name}</T>
-        {clear ? <T size={16} weight="bold" color={C.paid}>{t('PAID')}</T> : <Money paise={shop.remainingPaise} size={18} color={C.due} />}
+        {clear ? <T size={16} weight="bold" color={C.paid}>{t('PAID')}</T> : <Money paise={shop.remainingPaise} size={18} color={shop.remainingPaise ? C.due : C.soft} />}
       </View>
     </Pressable>
   );
@@ -41,7 +41,6 @@ export default function Home() {
   const theme = useTheme();
   const user = useStore((s) => s.user);
   const lastSync = useStore((s) => s.lastSync);
-  const syncing = useStore((s) => s.syncing);
   const { bills, totals, shopList, shops, purchases, payments, shopName, farms } = useLedger();
   if (!user) return null;
   const [year, month] = todayIST().split('-').map(Number);
@@ -71,9 +70,9 @@ export default function Home() {
           <T size={18} weight="semi" color={C.white} style={{ flex: 1 }} numberOfLines={1}>{t('hello', { name: user.name.split(' ')[0] })}</T>
           <IconButton name="gear" label={t('settings')} onPress={() => router.push('/settings')} />
         </View>
-        <View style={{ paddingHorizontal: 20 }} accessible accessibilityLabel={`${t('youOwe')} ${formatRupees(totals.remainingPaise)}`}>
-          <T size={17} weight="semi" color={C.white}>{totals.billCount && !totals.remainingPaise ? t('allClear') : t('youOwe')}</T>
-          <BigMoney paise={totals.remainingPaise} size={52} color={POLA.amount} />
+        <View style={{ paddingHorizontal: 20 }} accessible accessibilityLabel={bills.length || lastSync ? `${t('youOwe')} ${formatRupees(totals.remainingPaise)}` : t('gettingRecords')}>
+          <T size={17} weight="semi" color={C.white}>{totals.billCount && !totals.remainingPaise ? t('allClear') : bills.length || lastSync ? t('youOwe') : ''}</T>
+          {bills.length || lastSync ? <BigMoney paise={totals.remainingPaise} size={52} color={POLA.amount} /> : null}
         </View>
         {totals.remainingPaise ? <Button title={t('recordPayment')} onPress={() => router.push('/pay')} style={{ alignSelf: 'flex-start', marginLeft: 20, marginTop: 6, minHeight: 52 }} /> : null}
         <View style={{ position: 'absolute', right: 6, bottom: 4 }}><Bullock width={158} /></View>
@@ -99,7 +98,7 @@ export default function Home() {
           ) : null}
         </ScrollView>
         <T size={15} weight="semi" style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 }}>
-          {fruits.length ? t('legend') : t(lastSync || !syncing ? 'noShopsTitle' : 'gettingRecords')}
+          {fruits.length ? t('legend') : lastSync ? t('noShopsTitle') : ''}
         </T>
       </View>
       <Zigzag color={POLA.sun} style={{ marginTop: -1 }} />
@@ -108,7 +107,7 @@ export default function Home() {
         <Message />
         <SyncNote />
         {!bills.length && !lastSync ? (
-          syncing ? <T display size={24}>{t('gettingRecords')}</T> : myFarms
+          land.length ? myFarms : null
         ) : !bills.length ? (
           <>
             <View style={{ gap: 10 }}>

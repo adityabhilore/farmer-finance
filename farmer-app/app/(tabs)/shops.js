@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { useLedger } from '../../src/store/store';
+import { useLedger, useStore } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
 import { C } from '../../src/theme';
 import { CropMeter } from '../../src/ui/crops';
@@ -34,6 +34,7 @@ function ShopRow({ shop }) {
 export default function Shops() {
   const { t } = useI18n();
   const { shopList, totals } = useLedger();
+  const here = useStore((s) => s.lastSync);
   const [showHidden, setShowHidden] = useState(false);
   const open = shopList.filter((s) => !s.archivedAt);
   const hidden = shopList.filter((s) => s.archivedAt);
@@ -46,7 +47,7 @@ export default function Shops() {
             <T style={{ flex: 1 }}>{t('youOwe')}</T>
             <Money paise={totals.remainingPaise} size={28} color={totals.remainingPaise ? C.due : C.paid} />
           </View>
-        ) : (
+        ) : !here ? null : (
           <View style={{ gap: 8 }}><T display size={26}>{t('noShopsTitle')}</T><T color={C.soft}>{t('noShopsText')}</T></View>
         )}
         <View>{open.map((shop) => <ShopRow key={shop.id} shop={shop} />)}</View>

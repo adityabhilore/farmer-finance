@@ -44,7 +44,7 @@ export default function Reports() {
             </View>
           ))}
         </View>
-        {!monthly ? (
+        {!monthly && (report.purchasedPaise || report.paidPaise) ? (
           <View style={{ gap: 12 }}>
             <Heading>{t('monthByMonth')}</Heading>
             <YearChart
