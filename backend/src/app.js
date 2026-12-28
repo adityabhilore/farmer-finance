@@ -4,7 +4,7 @@ import cors from 'cors';
 import multer from 'multer';
 import { config } from './config.js';
 import { db } from './lib/db.js';
-import { ApiError } from './lib/errors.js';
+import { ApiError, cleanText } from './lib/errors.js';
 import { readSettings } from './lib/content.js';
 import { localPhotoPath } from './lib/photos.js';
 import { authRoutes } from './routes/auth.js';
@@ -16,7 +16,8 @@ if (config.isProduction) app.set('trust proxy', 1); // one proxy (host's load ba
 
 app.use(helmet());
 app.use(cors({ origin: config.corsOrigins }));
-app.use(express.json({ limit: '200kb' }));
+// Pasted text can hold characters that nobody sees and that the database refuses. They are taken out, so the entry is saved.
+app.use(express.json({ limit: '200kb', reviver: (_key, value) => (typeof value === 'string' ? cleanText(value) : value) }));
 
 app.get('/api/health', async (_req, res) => {
   await db.$queryRaw`SELECT 1`;
@@ -40,14 +41,20 @@ app.use((_req, _res) => {
 app.use((error, _req, res, _next) => {
   if (res.headersSent) return res.end();
   let e = error;
-  if (error instanceof multer.MulterError) {
+  if (error instanceof ApiError) {
+    // already says what is wrong
+  } else if (error instanceof multer.MulterError) {
     e = new ApiError(400, 'BAD_PHOTO', error.code === 'LIMIT_FILE_SIZE' ? 'The file must be under 8 MB.' : 'Send one bill photo or PDF.');
   } else if (error.type === 'entity.parse.failed') {
     e = new ApiError(400, 'INVALID', 'The request is not valid JSON.');
   } else if (error.code === 'P2002') {
     e = new ApiError(409, 'ALREADY_SAVED', 'This was already saved.');
-  } else if (error.status === 404 || error.status === 413) {
-    e = new ApiError(error.status, error.status === 404 ? 'NOT_FOUND' : 'TOO_BIG', error.status === 404 ? 'Not found.' : 'This is too large.');
+  } else if (error.status === 413) {
+    e = new ApiError(413, 'TOO_BIG', 'This is too large.');
+  } else if (error.status === 404) {
+    e = new ApiError(404, 'NOT_FOUND', 'Not found.');
+  } else if (error.status >= 400 && error.status < 500) {
+    e = new ApiError(error.status, 'INVALID', 'The request is not valid.'); // for example a broken web address
   }
   if (!(e instanceof ApiError)) {
     console.error(error);

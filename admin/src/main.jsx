@@ -71,11 +71,11 @@ function Menu({ me, waiting, onSignOut, onPick }) {
   const row = 'flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-lg font-semibold';
   return (
     <div className="flex h-full">
-      <div className="flex w-60 flex-col overflow-y-auto bg-pola p-3 text-white">
+      <div className="flex w-64 flex-col overflow-y-auto bg-pola p-3 text-white">
         <Link to="/" onClick={onPick} className="mb-5 px-4 pt-3 font-sign text-lg leading-tight"><span lang="mr" className="block text-4xl text-amount">हिशोब</span>Hishob admin</Link>
         <nav aria-label="Main" className="space-y-1">
           {PAGES.filter(([, , , rights]) => !rights || mayDo(me, ...rights)).map(([to, name, icon]) => (
-            <NavLink key={to} to={to} end={to === '/'} onClick={onPick} className={({ isActive }) => `${row} ${isActive ? 'bg-sun text-ink' : 'hover:bg-night'}`}><Icon name={icon} />{name}{to === '/help' && waiting > 0 && <span className="ml-auto min-w-7 rounded-full bg-gulal px-2 text-center text-base text-white">{waiting}<span className="sr-only"> waiting</span></span>}</NavLink>
+            <NavLink key={to} to={to} end={to === '/'} onClick={onPick} className={({ isActive }) => `${row} ${isActive ? 'bg-sun text-ink' : 'hover:bg-night'}`}><Icon name={icon} />{name}{to === '/help' && waiting > 0 && <span className="ml-auto min-w-7 rounded-full bg-gulal px-2 text-center text-base text-white">{waiting > 999 ? '999+' : waiting}<span className="sr-only"> waiting</span></span>}</NavLink>
           ))}
         </nav>
         <div className="mt-auto pt-6">
