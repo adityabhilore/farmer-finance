@@ -1,4 +1,4 @@
-// Admins look after accounts and run the app. No route here returns a farmer's shops, bills or amounts.
+// Admins look after accounts and run the app. Only adminRecords.js returns a farmer's shops, bills or amounts, and only while the farmer allows it.
 import { Router } from 'express';
 import { z } from 'zod';
 import { deleteFarmerSchema, farmerSchema, mayDo } from '@hishob/shared';
@@ -11,6 +11,7 @@ import { adminView, helpView } from '../lib/view.js';
 import { live, readSettings } from '../lib/content.js';
 import { hashPassword, loginLimits, mobileIsFree, signIn, temporary } from './auth.js';
 import { adminHelpRoutes } from './adminHelp.js';
+import { adminRecordRoutes } from './adminRecords.js';
 import { adminReportRoutes } from './adminReports.js';
 import { adminTeamRoutes } from './adminTeam.js';
 import { adminContentRoutes, latestActions, logAction, paging } from './adminContent.js';
@@ -25,12 +26,13 @@ adminRoutes.get('/me', requireUser('ADMIN', { allowPasswordChange: true }), (req
 adminRoutes.use(requireUser('ADMIN'));
 adminRoutes.use(adminContentRoutes);
 adminRoutes.use(adminHelpRoutes);
+adminRoutes.use(adminRecordRoutes);
 adminRoutes.use(adminReportRoutes);
 adminRoutes.use(adminTeamRoutes);
 
 const account = {
   id: true, name: true, mobile: true, village: true, taluka: true, district: true, state: true,
-  crop: true, language: true, isActive: true, mustChangePassword: true, lastSeenAt: true, createdAt: true,
+  crop: true, language: true, isActive: true, mustChangePassword: true, lastSeenAt: true, supportUntil: true, createdAt: true,
 };
 
 adminRoutes.get('/overview', async (req, res) => {

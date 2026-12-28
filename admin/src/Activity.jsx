@@ -17,6 +17,7 @@ const WORDS = {
   ACCOUNT_ADDED: (a) => <>added <Farmer of={a.farmer} /></>,
   ACCOUNT_DELETED: () => 'deleted the account of a farmer who asked for it',
   DETAILS_CHANGED: (a) => <>corrected the {a.details.map((key) => DETAIL_NAMES[key]).join(', ')} of <Farmer of={a.farmer} /></>,
+  RECORDS_SEEN: (a) => <>looked at the records of <Farmer of={a.farmer} />, who allowed it</>,
   HELP_DONE: (a) => <>finished a help request from <Farmer of={a.farmer} /></>,
   PASSWORD_RESET: (a) => <>reset the password of <Farmer of={a.farmer} /></>,
   MESSAGE_SENT: (a) => <>sent the message <b>{title(a.notice)}</b></>,

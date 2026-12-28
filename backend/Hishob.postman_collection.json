@@ -234,6 +234,23 @@
           }
         },
         {
+          "name": "Let support look for 24 hours (false stops it)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/support-access",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allow\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Delete account (cannot be undone)",
           "request": {
             "method": "POST",
@@ -1699,6 +1716,42 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/admin/team/{{adminId}}/reset-password",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Records of a farmer (only while they allow it)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/farmers/{{farmerId}}/records",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bill photo of a farmer (only while they allow it)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/farmers/{{farmerId}}/purchases/{{purchaseId}}/photo",
             "header": [],
             "auth": {
               "type": "bearer",

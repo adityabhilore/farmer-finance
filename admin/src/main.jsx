@@ -9,6 +9,7 @@ import { Farmer, Farmers } from './Farmers.jsx';
 import { AddFarmer } from './FarmerForm.jsx';
 import { Help } from './Help.jsx';
 import { Messages, NewMessage } from './Messages.jsx';
+import { Records } from './Records.jsx';
 import { Lists } from './Lists.jsx';
 import { Reports } from './Reports.jsx';
 import { MyPassword, Team } from './Team.jsx';
@@ -139,6 +140,7 @@ function Panel({ me, signOut }) {
           <Route path="/farmers" element={only(<Farmers me={me} />, 'FARMERS', 'HELP')} />
           <Route path="/farmers/new" element={only(<AddFarmer />, 'FARMERS')} />
           <Route path="/farmers/:id" element={only(<Farmer me={me} />, 'FARMERS', 'HELP')} />
+          <Route path="/farmers/:id/records" element={only(<Records />, 'HELP')} />
           <Route path="/help" element={only(<Help onChange={countAgain} />, 'HELP')} />
           <Route path="/messages" element={only(<Messages />, 'MESSAGES')} />
           <Route path="/messages/new" element={only(<NewMessage />, 'MESSAGES')} />

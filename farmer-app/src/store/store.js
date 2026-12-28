@@ -100,6 +100,14 @@ export async function updateProfile(changes) {
   sync();
 }
 
+/** Lets support look at the records for a day, or stops it. Needs internet, because it must be true at once. */
+export async function allowSupport(allow) {
+  const { supportUntil } = await request('POST', '/support-access', { token: get().token, body: { allow } });
+  set((s) => ({ user: { ...s.user, supportUntil } }));
+  await local.setKv('user', get().user);
+  Promise.resolve(running).then(sync); // support sees what is on the server, so send what still waits on this phone
+}
+
 // ---- Entries. Each is saved on the phone first and then sent.
 // They return { errors } with the same keys the server would use, or { id }.
 

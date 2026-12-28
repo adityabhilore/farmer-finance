@@ -15,6 +15,10 @@ export const settingsSchema = z.object({
 });
 export const SETTINGS = Object.keys(settingsSchema.shape);
 
+/** A farmer can let support look at their records. It ends by itself. */
+export const SUPPORT_HOURS = 24;
+export const supportAccessSchema = z.object({ allow: z.boolean({ error: 'required' }) });
+
 /** Closes a question from a farmer. The answer can be left out, for example after a phone call. */
 export const answerSchema = z.object({ answer: line(500) });
 

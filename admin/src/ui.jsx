@@ -27,6 +27,8 @@ export const Icon = ({ name, size = 22 }) => (
 const IST = { timeZone: 'Asia/Kolkata' };
 export const day = (value) => new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', ...IST });
 export const time = (value) => new Date(value).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', ...IST });
+/** Whether a farmer lets support look at their records now. */
+export const letsUsLook = (farmer) => Date.parse(farmer.supportUntil) > Date.now();
 export const farmers = (n) => `${n} ${n === 1 ? 'farmer' : 'farmers'}`;
 export const NAMES = { grape: 'Grapes', onion: 'Onion', pomegranate: 'Pomegranate', sugarcane: 'Sugarcane', mr: 'Marathi', hi: 'Hindi', en: 'English' };
 
