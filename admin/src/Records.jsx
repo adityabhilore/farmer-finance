@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { dashboard, formatRupees, NO_FARM, SHARED, shopSummaries, withBalances } from '@hishob/shared';
+import { dashboard, farmParts, formatRupees, NO_FARM, SHARED, shopSummaries, withBalances } from '@hishob/shared';
 import { api } from './api.js';
 import { useLoad } from './useLoad.js';
 import { day, Pager, Problem, time } from './ui.jsx';
@@ -13,7 +13,9 @@ const PER_PAGE = 20;
 const Cancelled = ({ of: { voidReason } }) => <span className="font-semibold text-due">Cancelled{voidReason && `: ${voidReason}`}</span>;
 
 function Bill({ of: b, shop, farms, onPhoto }) {
-  const paidFor = (p) => p.forFarms.map((key) => (key === SHARED ? 'all farms' : key === NO_FARM ? 'products without a farm' : farms.get(key) ?? 'a farm')).join(', ');
+  const farmName = (key) => (key === SHARED ? 'all farms' : key === NO_FARM ? 'products without a farm' : farms.get(key) ?? 'a farm');
+  const given = b.voidedAt ? new Map() : farmParts(b).given;
+  const paidFor = (p) => (given.get(p.id) ?? p.forFarms).map((u) => (u.key ? `${farmName(u.key)} ${formatRupees(u.amountPaise)}` : farmName(u))).join(', ');
   const farmNames = (item) => (item.isShared ? 'all farms' : item.shares.map((s) => `${farms.get(s.farmId) ?? 'a farm'} ${s.quantity}`).join(', '));
   return (
     <li className={`border-l-8 bg-white p-5 ${b.voidedAt ? 'border-line' : b.remainingPaise ? 'border-due' : 'border-paid'}`}>

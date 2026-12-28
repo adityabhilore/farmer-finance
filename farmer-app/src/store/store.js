@@ -26,7 +26,13 @@ export async function start() {
     problems: kv.problems ?? [], notices: kv.notices ?? [], hiddenNotices: kv.hiddenNotices ?? [], lists: kv.lists ?? [],
     info: kv.info ?? null, lastSync: kv.lastSync ?? null, ready: true,
   });
-  const refresh = () => (get().token ? sync() : loadInfo());
+  // The first try often fails when internet is only just back, so try again a little later.
+  let again = [];
+  function refresh() {
+    again.forEach(clearTimeout);
+    again = [3000, 10000].map((ms) => setTimeout(() => get().offline && !get().signedOut && sync(), ms));
+    return get().token ? sync() : loadInfo();
+  }
   AppState.addEventListener('change', (state) => state === 'active' && refresh());
   Network.addNetworkStateListener(({ isConnected }) => isConnected && refresh());
   // Weak internet often fails without the phone noticing, so look again. Quickly while the farmer's records are not here at all.

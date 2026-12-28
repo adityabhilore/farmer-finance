@@ -7,7 +7,8 @@
 //             items may also have shares: [{ farmId, quantity }] and isShared
 //   farm:     { id, name, crop, areaAcres }
 //   payment:  { id, purchaseId, amountPaise, paidOn, method, voidedAt? }
-//             forFarms says which farms' part of the bill was paid: farm ids, SHARED or NO_FARM. Empty: the farmer has not said.
+//             forFarms says which farms' part of the bill was paid, the first one first: farm ids, SHARED or NO_FARM.
+//             Empty: the farmer has not said.
 
 const live = (rows) => rows.filter((r) => !r.voidedAt);
 const sum = (rows, pick) => rows.reduce((total, row) => total + pick(row), 0);
@@ -85,38 +86,61 @@ export function splitAmount(item) {
 }
 
 /**
+ * Money for chosen farms: the first one in `keys` is paid first, what is over goes to the next.
+ * When money is still over and only one other farm owes something, it is for that farm.
+ * { used: [{ key, amountPaise }], extraPaise }: extraPaise needs a choice by the farmer.
+ */
+export function payInOrder(parts, keys, paise) {
+  const used = [];
+  let extraPaise = paise;
+  const pay = (part) => {
+    const amountPaise = Math.min(extraPaise, part?.leftPaise ?? 0);
+    if (!amountPaise) return;
+    used.push({ key: part.key, amountPaise });
+    extraPaise -= amountPaise;
+  };
+  for (const key of keys) pay(parts.find((p) => p.key === key));
+  const others = parts.filter((p) => p.leftPaise && !keys.includes(p.key));
+  if (keys.length && others.length === 1) pay(others[0]);
+  return { used, extraPaise };
+}
+
+/**
  * What each farm's products cost on one bill of withBalances, and how much of that is paid:
- * { parts: [{ key, costPaise, paidPaise, leftPaise }], openPaise }.
+ * { parts: [{ key, costPaise, paidPaise, leftPaise }], openPaise, given }.
  * openPaise was paid without saying for which farm. It is never guessed, only used up when no doubt is left.
  * The parts always add up to the bill: all leftPaise together, less openPaise, is what the bill still owes.
+ * given is a Map from payment id to [{ key, amountPaise }], for payments that name their farms.
  */
 export function farmParts({ items, payments }) {
   const byKey = new Map();
   for (const { key, amountPaise } of items.flatMap(splitAmount)) byKey.set(key, (byKey.get(key) ?? 0) + amountPaise);
   const parts = [...byKey].map(([key, costPaise]) => ({ key, costPaise, paidPaise: 0, leftPaise: costPaise }));
-  const left = (list) => sum(list, (p) => p.leftPaise);
-  /** Divides money between parts by what each still owes, to the exact paisa. Returns what did not fit. */
-  function give(paise, to) {
-    const whole = left(to);
-    const fits = Math.min(paise, whole);
-    let before = 0;
-    let given = 0;
-    if (whole) {
-      for (const part of to) {
-        before += part.leftPaise;
-        const upTo = Math.round((fits * before) / whole);
-        part.paidPaise += upTo - given;
-        part.leftPaise -= upTo - given;
-        given = upTo;
-      }
+  function give(paise, list) {
+    let rest = paise;
+    const used = [];
+    for (const part of list) {
+      const amountPaise = Math.min(rest, part.leftPaise);
+      if (!amountPaise) continue;
+      part.paidPaise += amountPaise;
+      part.leftPaise -= amountPaise;
+      rest -= amountPaise;
+      used.push({ key: part.key, amountPaise });
     }
-    return paise - fits;
+    return { rest, used };
   }
+  const given = new Map();
   let openPaise = 0;
-  for (const p of payments) openPaise += give(p.amountPaise, parts.filter((part) => p.forFarms?.includes(part.key)));
+  // A payment that can go to one farm only comes before one that can also go to another.
+  const byChoice = payments.map((p) => ({ ...p, forFarms: p.forFarms ?? [] })).sort((a, b) => a.forFarms.length - b.forFarms.length);
+  for (const p of byChoice) {
+    const { rest, used } = give(p.amountPaise, p.forFarms.map((key) => parts.find((part) => part.key === key)).filter(Boolean));
+    openPaise += rest;
+    if (used.length) given.set(p.id, used);
+  }
   const owing = parts.filter((part) => part.leftPaise);
-  if (owing.length === 1 || openPaise >= left(owing)) openPaise = give(openPaise, owing);
-  return { parts, openPaise };
+  if (owing.length === 1 || openPaise >= sum(owing, (part) => part.leftPaise)) openPaise = give(openPaise, owing).rest;
+  return { parts, openPaise, given };
 }
 
 function groupSpend(entries) {

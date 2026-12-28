@@ -94,8 +94,10 @@ test('a payment can say which farm it was for, and only that farm is paid', asyn
   const [bought] = (await f.call('get', '/snapshot')).body.purchases;
   assert.equal(bought.totalPaise, rs(1000));
   assert.equal((await f.call('get', '/dashboard')).body.dashboard.remainingPaise, rs(500)); // the shop's balance is the same as before
-  assert.equal((await left()).Onion, rs(600) - Math.round((rs(200) * 600) / 700));
-  assert.equal((await f.call('get', `/purchases/${bill.id}`)).body.history.filter((h) => h.entity === 'PAYMENT' && h.action === 'FARMS_CHANGED').length, 1);
+  assert.equal((await left()).Onion, rs(400)); // onion was chosen first, so it gets everything it can
+  await f.call('put', `/payments/${payment.id}/farms`, { forFarms: ['SHARED', onion.id] }).expect(200);
+  assert.equal((await left()).Onion, rs(500)); // now ₹100 for all farms first, and what is extra for onion
+  assert.equal((await f.call('get', `/purchases/${bill.id}`)).body.history.filter((h) => h.entity === 'PAYMENT' && h.action === 'FARMS_CHANGED').length, 2);
 
   await f.call('post', `/payments/${payment.id}/void`, { reason: 'x' }).expect(200);
   await f.call('put', `/payments/${payment.id}/farms`, { forFarms: [] }).expect(409);
