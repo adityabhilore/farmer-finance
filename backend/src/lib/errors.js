@@ -8,6 +8,9 @@ export class ApiError extends Error {
 }
 export const notFound = (what) => new ApiError(404, 'NOT_FOUND', `${what} was not found.`);
 
+/** Without the null character and halves of an emoji. PostgreSQL cannot save those. */
+export const cleanText = (text) => text.replaceAll('\0', '').toWellFormed();
+
 /** Validates with a shared Zod schema or throws a 400 that lists each wrong field. */
 export function parse(schema, body) {
   const { data, errors } = check(schema, body ?? {});

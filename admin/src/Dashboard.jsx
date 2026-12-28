@@ -6,19 +6,27 @@ import { POLICY_FIELDS, SETTING_NAMES } from './Settings.jsx';
 import { Joined, Used } from './Chart.jsx';
 import { day, farmers, Icon, NAMES, Problem } from './ui.jsx';
 
-/** Splits a rectangle into plots whose areas match the values, largest first. */
+/** How well a name fits in the tightest plot. The map is about 640 by 416 pixels, and a name needs 112 by 72. */
+const room = (plots) => Math.min(...plots.map((p) => Math.min((p.w * 6.4) / 112, (p.h * 4.16) / 72)));
+/** Splits a rectangle into plots whose areas match their size, largest first. */
 function plots(rows, x = 0, y = 0, w = 100, h = 100) {
-  if (!rows.length) return [];
-  if (rows.length === 1) return [{ ...rows[0], x, y, w, h }];
-  const total = rows.reduce((t, r) => t + r.farmers, 0);
+  if (rows.length < 2) return rows.map((r) => ({ ...r, x, y, w, h }));
+  const total = rows.reduce((t, r) => t + r.size, 0);
   let first = 0;
   let cut = 0;
-  while (cut < rows.length - 1 && (cut === 0 || first + rows[cut].farmers / 2 < total / 2)) first += rows[cut++].farmers;
+  while (cut < rows.length - 1 && (cut === 0 || first + rows[cut].size / 2 < total / 2)) first += rows[cut++].size;
   const share = first / total;
-  // The map is about twice as wide as it is tall, so a wide plot is split across.
-  return w * 2 >= h
-    ? [...plots(rows.slice(0, cut), x, y, w * share, h), ...plots(rows.slice(cut), x + w * share, y, w * (1 - share), h)]
-    : [...plots(rows.slice(0, cut), x, y, w, h * share), ...plots(rows.slice(cut), x, y + h * share, w, h * (1 - share))];
+  const [big, small] = [rows.slice(0, cut), rows.slice(cut)];
+  const across = [...plots(big, x, y, w * share, h), ...plots(small, x + w * share, y, w * (1 - share), h)];
+  const down = [...plots(big, x, y, w, h * share), ...plots(small, x, y + h * share, w, h * (1 - share))];
+  return room(across) >= room(down) ? across : down;
+}
+/** The six districts with the most farmers and the rest together. A small one still gets a field that its name fits in. */
+function districtMap(districts) {
+  const rest = districts.slice(6).reduce((t, d) => t + d.farmers, 0);
+  const rows = [...districts.slice(0, 6), ...(rest ? [{ district: 'Other districts', state: '', farmers: rest }] : [])];
+  const least = (0.6 * rows.reduce((t, d) => t + d.farmers, 0)) / rows.length;
+  return plots(rows.map((d) => ({ ...d, size: Math.max(d.farmers, least) })).sort((a, b) => b.size - a.size));
 }
 const FIELDS = [['#2f6630', 8], ['#4d7a2c', 82], ['#3b6b4a', 38], ['#5d6f24', 120], ['#2d6b55', 64]];
 
@@ -104,12 +112,10 @@ function Newest({ rows }) {
 export function Dashboard({ me, round }) {
   const { data, error } = useLoad(`/overview?round=${round}`);
   if (!data) return error ? <Problem>{error}</Problem> : <p>Loading</p>;
-  const shown = data.districts.slice(0, 11);
-  const rest = data.districts.slice(11).reduce((t, d) => t + d.farmers, 0);
   const opensFarmers = mayDo(me, 'FARMERS', 'HELP');
   const answers = mayDo(me, 'HELP');
   const reports = mayDo(me, 'REPORTS') ? '/reports' : null;
-  const map = plots(rest ? [...shown, { district: 'Other districts', state: '', farmers: rest }] : shown);
+  const map = districtMap(data.districts);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -142,15 +148,15 @@ export function Dashboard({ me, round }) {
             <h2 className="text-2xl">Where they farm</h2>
             <p className="mb-3 text-soft">Each field is a district. A bigger field has more farmers.</p>
             {map.length ? (
-              <div className="overflow-x-auto"><div className="relative h-[26rem] min-w-[42rem] bg-soil">
+              <div className="overflow-x-auto"><div className="relative h-[26rem] min-w-[40rem] bg-soil">
                 {map.map((p, i) => {
                   const [color, angle] = FIELDS[i % FIELDS.length];
                   const plot = (
                     <span
-                      className="flex h-full w-full flex-col justify-end overflow-hidden p-3 text-white"
+                      className="flex h-full w-full flex-col justify-end overflow-hidden p-2.5 text-white"
                       style={{ background: `repeating-linear-gradient(${angle}deg, #00000026 0 3px, transparent 3px 13px), linear-gradient(0deg, #00000059, transparent 60%), ${color}` }}
                     >
-                      <b className="truncate text-lg leading-tight">{p.district}</b>
+                      <b className="line-clamp-2 leading-tight break-words">{p.district}</b>
                       <span>{farmers(p.farmers)}</span>
                     </span>
                   );
@@ -162,6 +168,19 @@ export function Dashboard({ me, round }) {
                 })}
               </div></div>
             ) : <p>No farmer has joined yet.</p>}
+            {map.length > 0 && (
+              <details className="mt-3">
+                <summary className="link cursor-pointer">Show every district</summary>
+                <ul className="mt-2 gap-x-8 bg-white px-4 py-2 sm:columns-2">
+                  {data.districts.map((d) => (
+                    <li key={`${d.state}-${d.district}`} className="flex min-h-11 break-inside-avoid items-center justify-between gap-4 border-b border-line">
+                      {opensFarmers ? <Link to={`/farmers?district=${encodeURIComponent(d.district)}`} className="link min-w-0 break-words">{d.district}</Link> : <span className="min-w-0 break-words">{d.district}</span>}
+                      <b className="tabular-nums">{d.farmers}</b>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </section>
           {mayDo(me) && (
             <section className="sheet">

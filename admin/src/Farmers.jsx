@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mayDo } from '@hishob/shared';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from './api.js';
@@ -23,9 +23,16 @@ export function Farmers({ me }) {
       return next;
     }, { replace: true });
   const searched = params.get('search') ?? '';
+  const sent = useRef(searched); // the last search this box put in the address
   useEffect(() => {
-    if (typed.trim() === searched) return undefined;
-    const timer = setTimeout(() => change('search', typed.trim()), 300);
+    if (searched === sent.current) return;
+    sent.current = searched; // the address changed another way, such as the menu
+    setTyped(searched);
+  }, [searched]);
+  useEffect(() => {
+    const next = typed.trim();
+    if (next === sent.current) return undefined;
+    const timer = setTimeout(() => { sent.current = next; change('search', next); }, 300);
     return () => clearTimeout(timer);
   });
   const district = params.get('district');

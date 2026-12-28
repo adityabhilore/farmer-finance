@@ -93,3 +93,24 @@ test('farmers cannot run the app, and the list of actions keeps nothing personal
   assert.equal(left.length, 3);
   assert.ok(!JSON.stringify(left).includes(f.id));
 });
+
+test('farmers are found by mobile number in any form and by words in any order, and % is only a letter', async () => {
+  const f = await farmer();
+  const village = `Dindori-${f.mobile.slice(-6)}`;
+  await f.call('patch', '/auth/me', { name: 'Ramesh Vitthal Patil', village }).expect(200);
+  const find = async (search) => (await admin('get', `/admin/farmers?search=${encodeURIComponent(search)}`).expect(200)).body.farmers.map((x) => x.id);
+  const spaced = `${f.mobile.slice(0, 5)} ${f.mobile.slice(5)}`;
+  for (const search of [f.mobile, spaced, `+91 ${spaced}`, `0${f.mobile}`, f.mobile.slice(2, 9), village, `patil RAMESH ${village}`]) assert.deepEqual(await find(search), [f.id], search);
+  for (const search of [`Suresh ${village}`, '%', '_', '\\', `${village.slice(0, 5)}%`]) assert.deepEqual(await find(search), [], search);
+  assert.ok((await find('\0')).length > 0); // an empty search
+});
+
+test('letters that the database cannot keep are taken out, and a broken address gets a clear answer', async () => {
+  const f = await farmer();
+  const { shop } = (await f.call('post', '/shops', { name: 'Kisan\0 Agro \ud83c' }).expect(201)).body;
+  assert.equal(shop.name, 'Kisan Agro \ufffd');
+  const { notice } = (await admin('post', '/admin/notices', { texts: { mr: { title: 'Rain\0', text: 'Cut \ud83c' } }, endsOn: '2099-01-01', districts: ['Nowhere'] }).expect(201)).body;
+  assert.equal(notice.texts.mr.title, 'Rain');
+  await admin('get', '/admin/farmers?district=%00').expect(200);
+  assert.equal((await admin('get', '/admin/farmers/%E0%A4%A').expect(400)).body.error.code, 'INVALID');
+});
