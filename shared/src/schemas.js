@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NO_FARM, SHARED } from './ledger.js';
 import { MAX_PAISE } from './money.js';
 
 export const CATEGORIES = ['FERTILIZER', 'PESTICIDE', 'INSECTICIDE', 'FUNGICIDE', 'HERBICIDE', 'SEED', 'EQUIPMENT', 'OTHER'];
@@ -115,12 +116,15 @@ const billFields = {
   notes: optionalText(500),
   items: z.array(itemSchema).min(1, 'needItem').max(50, 'tooManyItems'),
 };
+// Whose part of the bill was paid. Empty means the farmer has not said.
+const forFarms = z.array(z.union([id, z.literal(SHARED), z.literal(NO_FARM)])).max(30).transform((keys) => [...new Set(keys)]).default([]);
 const paymentFields = {
   id: id.optional(),
   amountPaise: paise,
   method: z.enum(METHODS, { error: 'required' }),
   paidOn: pastDate,
   note: optionalText(200),
+  forFarms,
 };
 
 export const purchaseSchema = z.object({
@@ -133,6 +137,7 @@ export const correctionSchema = z.object({ operationId: id.optional(), reason: t
 export const paymentSchema = z.object({ purchaseId: id, ...paymentFields });
 /** Chooses farms for a saved bill: one entry per product, in the order of the bill. */
 export const billFarmsSchema = z.object({ operationId: id.optional(), items: z.array(z.object(farmUse)).min(1).max(50) });
+export const paymentFarmsSchema = z.object({ operationId: id.optional(), forFarms });
 export const voidSchema = z.object({ operationId: id.optional(), reason: text(300, 'needReason') });
 
 export const HELP_TOPICS = ['BILL', 'PAYMENT', 'DETAILS', 'APP', 'OTHER'];

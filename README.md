@@ -46,7 +46,7 @@ To open the app on a phone, connect it to the same Wi-Fi and allow Node.js throu
 
 - **Money** is stored as whole paise, so rounding never changes a balance.
 - **Bought and paid stay separate.** Reports show both and never add them together.
-- **Cost per farm.** A farmer can add farms (grapes, onion, any crop) and say which farm each product was for, divide it between farms by quantity, or mark it for all farms. This only splits what products cost. What is still owed is always kept per shop.
+- **Cost per farm.** A farmer can add farms (grapes, onion, any crop) and say which farm each product was for, divide it between farms by quantity, or mark it for all farms. A payment can say which farms of the bill it was for, so the bill and the farm page show what is paid and left for each farm. If the farmer does not say, the app shows that and does not guess. What is still owed to a shop is always counted per shop, from the bills and payments alone.
 - **Nothing is changed in secret.** Corrections and cancellations need a reason and stay in the bill's history. The first bill total is always kept.
 - **A farmer can delete the whole account,** in the app or on the website. With their password, this deletes every record and bill photo for good.
 - **Offline first.** Entries are saved on the phone, then sent in order when there is internet. Every entry has its own id, so sending it twice saves it once, even when both copies arrive together.

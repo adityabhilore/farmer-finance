@@ -12,17 +12,17 @@ import { PeriodPicker, usePeriod } from '../../src/ui/period';
 import { FarmScene } from '../../src/ui/scene';
 import { Toran, Zigzag } from '../../src/ui/pola';
 import { SkyStrip } from '../../src/ui/sky';
-import { BigMoney, Button, CropPreview, Heading, goBack, IconButton, Money, Page, styles, T, useTheme } from '../../src/ui/kit';
+import { BigMoney, Button, CropPreview, Heading, goBack, IconButton, Money, Page, PaidBar, StatusTag, styles, T, useTheme } from '../../src/ui/kit';
 
 function FarmPage({ farm }) {
   const { t, count, date } = useI18n();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { purchases, shopName } = useLedger();
+  const { purchases, payments, shopName } = useLedger();
   const productPicture = useProductPicture();
   const color = CROP_CHART[cropLook(farm.crop)];
   const period = usePeriod('all');
-  const report = useMemo(() => farmReport(farm, period.prefix, purchases), [farm, period.prefix, purchases]);
+  const report = useMemo(() => farmReport(farm, period.prefix, purchases, payments), [farm, period.prefix, purchases, payments]);
   const entries = report.entries.slice().sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate));
 
   return (
@@ -53,6 +53,13 @@ function FarmPage({ farm }) {
             <BigMoney paise={report.spentPaise} size={38} display={false} weight="bold" />
             {farm.areaAcres ? <T size={18} weight="semi">{t('perAcre', { amount: formatRupees(Math.round(report.perAcrePaise / 100) * 100) })}</T>
               : <Button kind="quiet" title={t('addSize')} onPress={() => router.push(`/farm/edit?id=${farm.id}`)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 44 }} />}
+            {report.spentPaise ? <PaidBar paid={report.paidPaise} total={report.spentPaise} /> : null}
+            {report.unclearBills.length ? (
+              <View style={{ gap: 6, backgroundColor: C.white, borderLeftWidth: 5, borderLeftColor: C.soft, padding: 12, marginVertical: 6 }}>
+                <T size={16}>{t('unclearPayment')}</T>
+                <Button kind="outline" title={t('chooseFarm')} onPress={() => router.push(`/bill/${report.unclearBills[0]}`)} />
+              </View>
+            ) : null}
             <T size={14} color={C.soft}>{t('farmDuesNote')}</T>
           </View>
           {period.mode === 'year' ? (
@@ -74,7 +81,7 @@ function FarmPage({ farm }) {
                       <T weight="semi">{`${e.productName}, ${e.quantity} ${t(e.unit)}`}</T>
                       <T size={14} color={C.soft} numberOfLines={1}>{`${date(e.purchaseDate)}, ${shopName(e.shopId)}`}</T>
                     </View>
-                    <Money paise={e.amountPaise} />
+                    <View style={{ alignItems: 'flex-end' }}><Money paise={e.amountPaise} /><StatusTag status={e.status} /></View>
                   </Pressable>
                 ))}
               </View>

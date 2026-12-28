@@ -1,0 +1,1 @@
+ALTER TABLE "Payment" ADD COLUMN "forFarms" TEXT[] DEFAULT ARRAY[]::TEXT[];

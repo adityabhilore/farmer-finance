@@ -36,6 +36,7 @@ export default function EditFarm() {
     const result = await saveFarm({ name, crop, areaAcres: acres.trim() ? Number(acres) || 0 : null }, farm?.id);
     setBusy(false);
     if (result.errors) return setErrors(result.errors);
+    useStore.setState({ newFarmId: farm ? null : result.id });
     goBack('/farm');
   }
   return (
