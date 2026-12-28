@@ -68,7 +68,7 @@ export default function Home() {
         <Toran />
         <View style={[styles.between, { paddingLeft: 20, paddingRight: 16, paddingTop: 4 }]}>
           <T size={18} weight="semi" color={C.white} style={{ flex: 1 }} numberOfLines={1}>{t('hello', { name: user.name.split(' ')[0] })}</T>
-          <IconButton name="gear" label={t('settings')} onPress={() => router.push('/settings')} />
+          <IconButton name="gear" size={30} label={t('settings')} onPress={() => router.push('/settings')} />
         </View>
         <View style={{ paddingHorizontal: 20 }} accessible accessibilityLabel={bills.length || lastSync ? `${t('youOwe')} ${formatRupees(totals.remainingPaise)}` : t('gettingRecords')}>
           <T size={17} weight="semi" color={C.white}>{totals.billCount && !totals.remainingPaise ? t('allClear') : bills.length || lastSync ? t('youOwe') : ''}</T>

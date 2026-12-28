@@ -34,7 +34,7 @@ function FarmPage({ farm }) {
           <Toran />
           <View style={[styles.between, { zIndex: 1, paddingHorizontal: 16, paddingTop: 4 }]}>
             <IconButton name="back" label={t('back')} onPress={() => goBack('/farm')} />
-            <IconButton name="gear" label={t('editFarm')} onPress={() => router.push(`/farm/edit?id=${farm.id}`)} />
+            <IconButton name="pencil" label={t('editFarm')} onPress={() => router.push(`/farm/edit?id=${farm.id}`)} />
           </View>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, zIndex: 1, paddingHorizontal: 16 }}>
             <View style={{ flex: 1, alignSelf: 'flex-start', paddingTop: 12, paddingLeft: 4 }}>
