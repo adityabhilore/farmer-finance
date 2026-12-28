@@ -4,6 +4,7 @@ import { HELP_TOPICS, todayIST } from '@hishob/shared';
 import { askHelp, useStore } from '../src/store/store';
 import { useI18n } from '../src/i18n';
 import { C } from '../src/theme';
+import { SupportAccess } from '../src/ui/SupportAccess';
 import { SupportCall } from '../src/ui/SupportCall';
 import { Button, Choices, ErrorText, Field, Heading, Page, T } from '../src/ui/kit';
 
@@ -48,6 +49,7 @@ export default function Help() {
           <T weight="semi">{t('helpSent', { mobile: user.mobile })}</T>
         </View>
       ) : null}
+      <SupportAccess />
       {mine.length ? (
         <View style={{ gap: 10 }}>
           <Heading>{t('myQuestions')}</Heading>

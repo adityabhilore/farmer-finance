@@ -6,20 +6,19 @@ import { Router } from 'express';
 import multer from 'multer';
 import {
   billFarmsSchema, correctionSchema, dashboard, FARM_CROPS, farmReport, farmSchema, helpSchema, lineAmount, MAX_BILL_FILE_BYTES, MAX_PAISE, MAX_WAITING_HELP, monthlyReport,
-  paymentSchema, purchaseSchema, shopSchema, shopSummaries, splitIsRight, todayIST, voidSchema, withBalances, yearlyReport,
+  paymentSchema, purchaseSchema, shopSchema, shopSummaries, splitIsRight, SUPPORT_HOURS, supportAccessSchema, todayIST, voidSchema, withBalances, yearlyReport,
 } from '@hishob/shared';
 import { db } from '../lib/db.js';
 import { noticesFor, readLists, readSettings } from '../lib/content.js';
 import { requireUser } from '../lib/auth.js';
 import { ApiError, idParam, notFound, parse } from '../lib/errors.js';
+import { inTurn, ITEMS, loadFarms, loadLedger } from '../lib/ledger.js';
 import { photoLink, removePhoto, savePhoto } from '../lib/photos.js';
-import { takeTurns } from '../lib/turns.js';
 import { farmView, helpView, historyView, paymentView, purchaseView, shopView, userView } from '../lib/view.js';
 
 export const recordRoutes = Router();
 recordRoutes.use(requireUser('FARMER'));
 
-const ITEMS = { items: { include: { shares: true } } };
 const day = (text) => new Date(`${text}T00:00:00.000Z`);
 // Files go to the disk while they arrive, so many large PDFs together do not fill the memory.
 const upload = multer({ dest: join(tmpdir(), 'hishob-uploads'), limits: { fileSize: MAX_BILL_FILE_BYTES, files: 1 } });
@@ -93,22 +92,6 @@ function checkPayment(payment, purchaseDate, remainingPaise, prefix = '') {
 
 const log = (tx, farmerId, entry) => tx.history.create({ data: { farmerId, ...entry } });
 
-/** For every route that reads all of a farmer's records. */
-const inTurn = takeTurns(8);
-
-async function loadLedger(farmerId) {
-  const [shops, purchases, payments] = await Promise.all([
-    db.shop.findMany({ where: { farmerId }, orderBy: { createdAt: 'asc' } }),
-    db.purchase.findMany({
-      where: { farmerId }, include: ITEMS, orderBy: [{ purchaseDate: 'desc' }, { createdAt: 'desc' }],
-    }),
-    db.payment.findMany({ where: { farmerId }, orderBy: [{ paidOn: 'desc' }, { createdAt: 'desc' }] }),
-  ]);
-  return [shops.map(shopView), purchases.map(purchaseView), payments.map(paymentView)];
-}
-
-const loadFarms = async (farmerId) => (await db.farm.findMany({ where: { farmerId }, orderBy: { createdAt: 'asc' } })).map(farmView);
-
 // ---- Everything at once, for the phone's offline copy
 
 recordRoutes.get('/snapshot', inTurn(async (req, res) => {
@@ -126,6 +109,15 @@ recordRoutes.get('/snapshot', inTurn(async (req, res) => {
     history: history.map(historyView), help: help.map(helpView), notices, info, lists, takenAt: new Date(),
   });
 }));
+
+// ---- Letting support look at the records
+
+recordRoutes.post('/support-access', async (req, res) => {
+  const { allow } = parse(supportAccessSchema, req.body);
+  const supportUntil = allow ? new Date(Date.now() + SUPPORT_HOURS * 3600_000) : null;
+  await db.user.update({ where: { id: req.user.id }, data: { supportUntil } });
+  res.json({ supportUntil });
+});
 
 // ---- Questions to support
 

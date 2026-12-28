@@ -9,7 +9,7 @@ import { logAction, paging } from './adminContent.js';
 
 export const adminHelpRoutes = Router();
 
-const farmer = { select: { id: true, name: true, mobile: true, village: true, district: true, language: true } };
+const farmer = { select: { id: true, name: true, mobile: true, village: true, district: true, language: true, supportUntil: true } };
 
 /** The oldest question first while they wait, the newest answer first when they are done. */
 adminHelpRoutes.get('/help', allow('HELP'), async (req, res) => {

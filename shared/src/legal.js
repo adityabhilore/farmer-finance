@@ -85,9 +85,9 @@ const SECTIONS = [
       'ऐप में आपकी दुकानें, बिल और रकम सिर्फ आपके खाते से दिखती हैं. दुकानदार इन्हें नहीं देख सकते.',
     ],
     [
-      'Hishob support can see your account details and your questions, so they can help you. Their website does not show your shops, bills or amounts.',
-      'मदत करता यावी म्हणून हिशोब सपोर्टला तुमच्या खात्याची माहिती आणि तुमचे प्रश्न दिसतात. त्यांच्या वेबसाइटवर तुमची दुकाने, बिले किंवा रकमा दिसत नाहीत.',
-      'मदद कर सकें इसलिए हिशोब सपोर्ट को आपके खाते की जानकारी और आपके सवाल दिखते हैं. उनकी वेबसाइट पर आपकी दुकानें, बिल या रकम नहीं दिखतीं.',
+      'Hishob support can see your account details and your questions, so they can help you. They see your shops, bills, photos and amounts only if you allow it in the app. It ends after 24 hours, and you can stop it at any time. They cannot change these records, and the app shows you that they looked.',
+      'मदत करता यावी म्हणून हिशोब सपोर्टला तुमच्या खात्याची माहिती आणि तुमचे प्रश्न दिसतात. तुम्ही ॲपमध्ये परवानगी दिली तरच त्यांना तुमची दुकाने, बिले, फोटो आणि रकमा दिसतात. ही परवानगी 24 तासांनी संपते आणि तुम्ही ती कधीही बंद करू शकता. ते या नोंदी बदलू शकत नाहीत आणि त्यांनी पाहिल्याचे ॲपमध्ये दिसते.',
+      'मदद कर सकें इसलिए हिशोब सपोर्ट को आपके खाते की जानकारी और आपके सवाल दिखते हैं. आप ऐप में इजाजत दें तभी उन्हें आपकी दुकानें, बिल, फोटो और रकम दिखती हैं. यह इजाजत 24 घंटे में खत्म हो जाती है और आप इसे कभी भी बंद कर सकते हैं. वे इन रिकॉर्ड को बदल नहीं सकते, और उन्होंने देखा यह ऐप में दिखता है.',
     ],
     [
       'When you ask, support can open an account for you, correct your details, give you a new password or delete your account. You see what they changed in the app, under Settings.',

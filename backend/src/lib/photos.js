@@ -65,18 +65,18 @@ export async function removePhoto(key) {
   if (result !== 'ok' && result !== 'not found') throw new Error(`Cloudinary did not delete a bill photo: ${result}`);
 }
 
-/** A link that works for 10 minutes. */
-export function photoLink(key, baseUrl) {
+/** A link that works for 10 minutes, or for as long as `seconds` says. */
+export function photoLink(key, baseUrl, seconds = LINK_SECONDS) {
   const [store, name] = split(key);
   if (store === 'cloudinary') {
     const dot = name.lastIndexOf('.');
     return cloudinary.utils.private_download_url(name.slice(0, dot), name.slice(dot + 1), {
       type: 'authenticated',
       resource_type: 'image',
-      expires_at: Math.floor(Date.now() / 1000) + LINK_SECONDS,
+      expires_at: Math.floor(Date.now() / 1000) + seconds,
     });
   }
-  const token = jwt.sign({ name }, config.jwtSecret, { audience: 'hishob-file', expiresIn: LINK_SECONDS });
+  const token = jwt.sign({ name }, config.jwtSecret, { audience: 'hishob-file', expiresIn: seconds });
   return `${baseUrl}/api/files/${token}`;
 }
 

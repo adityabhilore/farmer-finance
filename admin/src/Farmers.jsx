@@ -5,7 +5,7 @@ import { api } from './api.js';
 import { useLoad } from './useLoad.js';
 import { FarmerForm, TemporaryPassword } from './FarmerForm.jsx';
 import { Question } from './Help.jsx';
-import { Confirm, day, Icon, NAMES, Pager, Problem } from './ui.jsx';
+import { Confirm, day, Icon, letsUsLook, NAMES, Pager, Problem, time } from './ui.jsx';
 
 const lastDay = (iso) => (iso ? day(iso) : 'Never');
 const State = ({ on }) => <span className={`font-semibold ${on ? 'text-paid' : 'text-due'}`}>{on ? 'Active' : 'Paused'}</span>;
@@ -131,7 +131,15 @@ export function Farmer({ me }) {
               {data.help.some((h) => !h.doneAt) && mayDo(me, 'HELP') && <p className="mt-3"><Link to="/help" className="link">Answer in help requests</Link></p>}
             </section>
           )}
-          <p className="max-w-2xl text-soft">Shops, bills and amounts belong to the farmer. They are not shown to admins.</p>
+          <section className="max-w-2xl">
+            <h2 className="text-2xl">Shops, bills and amounts</h2>
+            {letsUsLook(f) ? (
+              <>
+                <p className="mt-1 mb-3">{f.name} lets support look at them until {day(f.supportUntil)}, {time(f.supportUntil)}. {!mayDo(me, 'HELP') && 'Only an admin who answers help requests can open them.'}</p>
+                {mayDo(me, 'HELP') && <Link to={`/farmers/${id}/records`} className="btn btn-main">See records</Link>}
+              </>
+            ) : <p className="mt-1">They belong to the farmer and are closed. If you need them to help, ask the farmer to open Settings in the app and tap “Let support see my records”. That opens them for 24 hours.</p>}
+          </section>
           {mayDo(me) && (
             <section className="max-w-3xl border-t border-line pt-6">
               <h2 className="text-2xl">Delete account</h2>

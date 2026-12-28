@@ -4,7 +4,7 @@ const day = (d) => d.toISOString().slice(0, 10);
 export const userView = (u) => ({
   id: u.id, role: u.role, name: u.name, mobile: u.mobile,
   village: u.village, taluka: u.taluka, district: u.district, state: u.state,
-  crop: u.crop, language: u.language, mustChangePassword: u.mustChangePassword,
+  crop: u.crop, language: u.language, mustChangePassword: u.mustChangePassword, supportUntil: u.supportUntil,
 });
 export const adminView = ({ id, name, mobile, rights, isActive, mustChangePassword, lastSeenAt }) => ({ id, name, mobile, rights, isActive, mustChangePassword, lastSeenAt });
 export const shopView = ({ farmerId, ...shop }) => shop;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { api } from './api.js';
 import { useLoad } from './useLoad.js';
-import { Confirm, day, Icon, NAMES, Pager, Problem, time } from './ui.jsx';
+import { Confirm, day, Icon, letsUsLook, NAMES, Pager, Problem, time } from './ui.jsx';
 
 const TOPICS = { BILL: 'A bill', PAYMENT: 'A payment', DETAILS: 'Name or mobile number', APP: 'The app does not work well', OTHER: 'Something else' };
 
@@ -61,6 +61,7 @@ export function Help({ onChange }) {
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <a href={`tel:${h.farmer.mobile}`} className="btn"><Icon name="phone" />Call {h.farmer.mobile}</a>
+                {letsUsLook(h.farmer) && <Link to={`/farmers/${h.farmer.id}/records`} className="btn">See records</Link>}
                 {!h.doneAt && <button className="btn btn-main" onClick={() => setAnswering(h)}>Answer or mark as done</button>}
               </div>
             </Question>

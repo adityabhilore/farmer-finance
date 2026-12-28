@@ -59,6 +59,8 @@ model User {
   // Raised on password change or deactivation, which signs out every old token.
   tokenVersion       Int       @default(0)
   lastSeenAt         DateTime?
+  // Farmers only: until when support may look at their records. Empty or past means they may not.
+  supportUntil       DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 

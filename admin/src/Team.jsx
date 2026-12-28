@@ -8,7 +8,7 @@ import { Confirm, day, Field, Icon, Problem } from './ui.jsx';
 export const RIGHTS = {
   TEAM: ['Main admin', 'Everything, also other admins, the activity list and deleting accounts.'],
   FARMERS: ['Farmers', 'Add farmers, correct details, reset passwords and pause accounts.'],
-  HELP: ['Help requests', 'Read questions, see who asked, and answer.'],
+  HELP: ['Help requests', 'Read questions, see who asked, and answer. Look at records when the farmer allows it.'],
   MESSAGES: ['Messages', 'Send messages to farmers and stop them.'],
   SETTINGS: ['App settings, products and crops', 'Change what the app shows to everyone.'],
   REPORTS: ['Reports', 'See the charts, and download the lists they can see.'],
