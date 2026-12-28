@@ -4,18 +4,13 @@ import request from 'supertest';
 import { todayIST } from '@hishob/shared';
 import { app } from '../src/app.js';
 import { db } from '../src/lib/db.js';
-import { hashPassword } from '../src/routes/auth.js';
-import { farmer, newMobile } from './helpers.js';
+import { adminUser, farmer } from './helpers.js';
 
 let admin;
 let outsider;
 before(async () => {
-  const mobile = newMobile();
-  await db.user.create({
-    data: { role: 'ADMIN', name: 'Asha', mobile, passwordHash: await hashPassword('admin-pass'), village: '', taluka: '', district: '', state: '' },
-  });
   outsider = await farmer();
-  admin = outsider.as((await request(app).post('/api/admin/login').send({ mobile, password: 'admin-pass' }).expect(200)).body.token);
+  admin = outsider.as((await adminUser()).token);
 });
 after(() => db.$disconnect());
 

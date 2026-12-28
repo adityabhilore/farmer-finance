@@ -2,7 +2,7 @@
 import { useEffect, useId, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { CROP_THEMES } from '../theme';
+import { CROP_THEMES, cropLook } from '../theme';
 
 /** Whole parts only. Never shows fully ripe while money is due, or fully green once some is paid. */
 function ripeCount(ratio, parts) {
@@ -139,10 +139,11 @@ const SHAPES = { grape: Grape, onion: Onion, pomegranate: Pomegranate, sugarcane
 export const HANGS = { grape: true, pomegranate: true, onion: false, sugarcane: false, other: false };
 
 export function CropMeter({ crop, ratio, width = 96 }) {
-  const Shape = SHAPES[crop] ?? Grape;
+  const look = cropLook(crop);
+  const Shape = SHAPES[look];
   return (
     <Svg width={width} height={width * 1.3} viewBox="0 0 100 130">
-      <Shape c={CROP_THEMES[crop] ?? CROP_THEMES.grape} ratio={ratio} />
+      <Shape c={CROP_THEMES[look]} ratio={ratio} />
     </Svg>
   );
 }

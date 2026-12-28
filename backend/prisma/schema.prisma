@@ -53,6 +53,8 @@ model User {
   crop               String    @default("grape")
   language           String    @default("mr")
   isActive           Boolean   @default(true)
+  // Admins only: what they may do. The names are in shared/src/admin.js.
+  rights             String[]
   mustChangePassword Boolean   @default(false)
   // Raised on password change or deactivation, which signs out every old token.
   tokenVersion       Int       @default(0)
@@ -224,6 +226,24 @@ model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+/// A product name or a farm crop that the app offers. Hidden ones stay, because farms can use them.
+model ListItem {
+  id        String    @id @default(uuid()) @db.Uuid
+  kind      String // PRODUCT or CROP
+  category  String?
+  mr        String
+  hi        String?
+  en        String?
+  hiddenAt  DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// How many farmers used the app on a day in India. Only the number is kept, never who.
+model UsageDay {
+  day     DateTime @id @db.Date
+  farmers Int
 }
 
 /// A message to farmers, shown on the app's home screen. Empty lists mean everyone.

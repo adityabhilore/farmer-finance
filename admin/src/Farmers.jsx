@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { mayDo } from '@hishob/shared';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from './api.js';
 import { useLoad } from './useLoad.js';
@@ -9,7 +10,7 @@ import { Confirm, day, Icon, NAMES, Pager, Problem } from './ui.jsx';
 const lastDay = (iso) => (iso ? day(iso) : 'Never');
 const State = ({ on }) => <span className={`font-semibold ${on ? 'text-paid' : 'text-due'}`}>{on ? 'Active' : 'Paused'}</span>;
 
-export function Farmers() {
+export function Farmers({ me }) {
   const [params, setParams] = useSearchParams();
   const [typed, setTyped] = useState(params.get('search') ?? '');
   const { data, error } = useLoad(`/farmers?${params}`);
@@ -32,7 +33,7 @@ export function Farmers() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-4xl">Farmers{data && ` (${data.total})`}</h1>
-        <Link to="/farmers/new" className="btn btn-main"><Icon name="plus" />Add a farmer</Link>
+        {mayDo(me, 'FARMERS') && <Link to="/farmers/new" className="btn btn-main"><Icon name="plus" />Add a farmer</Link>}
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grow font-semibold sm:max-w-sm">Search by name, mobile, village or taluka
@@ -76,7 +77,7 @@ const ACTIONS = {
   resume: { title: 'Turn account on', text: 'They can sign in again with the same password.' },
 };
 
-export function Farmer() {
+export function Farmer({ me }) {
   const { id } = useParams();
   const go = useNavigate();
   const { data, error, setData } = useLoad(`/farmers/${id}`);
@@ -116,24 +117,28 @@ export function Farmer() {
             {details.map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-b border-line py-3"><dt className="text-soft">{label}</dt><dd className="min-w-0 font-semibold break-words">{value}</dd></div>)}
           </dl>
           {password && <TemporaryPassword name={f.name}>{password}</TemporaryPassword>}
-          <div className="flex flex-wrap gap-3">
-            <button className="btn btn-main" onClick={() => setEditing(true)}>Correct details</button>
-            <button className="btn" onClick={() => setAction('reset')}>Reset password</button>
-            {f.isActive ? <button className="btn btn-due" onClick={() => setAction('pause')}>Pause account</button> : <button className="btn" onClick={() => setAction('resume')}>Turn account on</button>}
-          </div>
+          {mayDo(me, 'FARMERS') && (
+            <div className="flex flex-wrap gap-3">
+              <button className="btn btn-main" onClick={() => setEditing(true)}>Correct details</button>
+              <button className="btn" onClick={() => setAction('reset')}>Reset password</button>
+              {f.isActive ? <button className="btn btn-due" onClick={() => setAction('pause')}>Pause account</button> : <button className="btn" onClick={() => setAction('resume')}>Turn account on</button>}
+            </div>
+          )}
           {data.help.length > 0 && (
             <section className="max-w-3xl">
               <h2 className="mb-3 text-2xl">Help requests</h2>
               <ul className="space-y-4">{data.help.map((h) => <Question key={h.id} of={h} />)}</ul>
-              {data.help.some((h) => !h.doneAt) && <p className="mt-3"><Link to="/help" className="link">Answer in help requests</Link></p>}
+              {data.help.some((h) => !h.doneAt) && mayDo(me, 'HELP') && <p className="mt-3"><Link to="/help" className="link">Answer in help requests</Link></p>}
             </section>
           )}
           <p className="max-w-2xl text-soft">Shops, bills and amounts belong to the farmer. They are not shown to admins.</p>
-          <section className="max-w-3xl border-t border-line pt-6">
-            <h2 className="text-2xl">Delete account</h2>
-            <p className="mt-1 mb-3">Only when the farmer asks for it. They can also do it themselves, in the app or on the website.</p>
-            <button className="btn btn-due" onClick={() => { setTyped(''); setAction('delete'); }}>Delete account</button>
-          </section>
+          {mayDo(me) && (
+            <section className="max-w-3xl border-t border-line pt-6">
+              <h2 className="text-2xl">Delete account</h2>
+              <p className="mt-1 mb-3">Only when the farmer asks for it. They can also do it themselves, in the app or on the website.</p>
+              <button className="btn btn-due" onClick={() => { setTyped(''); setAction('delete'); }}>Delete account</button>
+            </section>
+          )}
         </>
       )}
       {action === 'delete' ? (

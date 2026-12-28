@@ -14,6 +14,11 @@ const ICONS = {
   phone: 'M6 4h3.500l1.500 4.500-2 1.500c1 2.200 2.800 4 5 5l1.500-2 4.500 1.500V18c0 1.200-.8 2-2 2C10.500 20 4 13.500 4 6c0-1.200.8-2 2-2z',
   check: 'M5 12.500 10 17.500 19.500 7',
   plus: 'M12 5v14M5 12h14',
+  lists: 'M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.010M4.500 12h.010M4.500 17.500h.010',
+  reports: 'M4 20h16M7 16.500v-5M12 16.500V5M17 16.500V9',
+  team: 'M12 3.500 5 6v5.500c0 4.300 2.800 7.300 7 9 4.200-1.700 7-4.700 7-9V6zM9 12l2.200 2.200L15.200 10',
+  password: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2',
+  download: 'M12 4v11M7.500 11 12 15.500 16.500 11M5 20h14',
 };
 export const Icon = ({ name, size = 22 }) => (
   <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={ICONS[name]} /></svg>
@@ -36,6 +41,9 @@ const WRONG = {
   badDate: 'Choose a date.',
   pastDate: 'Choose today or a later day.',
   badDays: 'Write a number of days, for example 30.',
+  nameTaken: 'This name is already in the list.',
+  shortPassword: 'Use at least 8 letters or numbers.',
+  wrongPassword: 'This is not your current password.',
   needText: 'Write the message in at least one language.',
 };
 export const wrong = (key) => key && (WRONG[key] ?? 'Check this.');
@@ -85,7 +93,7 @@ export function Confirm({ title, action, danger, run, onClose, children }) {
       <div aria-hidden className="cloth-edge" />
       <div className="space-y-5 p-7 pt-5">
         <h2 id="ask" className="text-2xl">{title}</h2>
-        <div>{children}</div>
+        <div onChange={() => setProblem('')}>{children}</div>
         <Problem>{problem}</Problem>
         <div className="flex flex-wrap gap-3">
           <button className={`btn ${danger ? 'btn-due' : 'btn-main'}`} disabled={busy} onClick={confirm}>{action}</button>

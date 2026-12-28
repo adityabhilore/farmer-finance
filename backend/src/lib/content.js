@@ -24,3 +24,7 @@ export async function noticesFor(farmer) {
   });
   return rows.map(noticeView);
 }
+
+const listRow = { id: true, kind: true, category: true, mr: true, hi: true, en: true, hiddenAt: true };
+/** Product names and crops, in the order they were added. */
+export const readLists = () => db.listItem.findMany({ select: listRow, orderBy: { createdAt: 'asc' } });

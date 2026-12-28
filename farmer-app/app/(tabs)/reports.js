@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { monthlyReport, NO_FARM, SHARED, yearlyReport } from '@hishob/shared';
 import { useLedger } from '../../src/store/store';
 import { useI18n } from '../../src/i18n';
-import { C, CROP_CHART } from '../../src/theme';
+import { C, CROP_CHART, cropLook } from '../../src/theme';
 import { CategoryPicture, SpendList, useProductPicture, YearChart } from '../../src/ui/charts';
 import { CropMeter } from '../../src/ui/crops';
 import { FarmsPicture, PayPicture, ProductPicture, ShopPicture } from '../../src/ui/pictures';
@@ -23,7 +23,7 @@ export default function Reports() {
   const farmLabel = (r) => (r.key === SHARED ? t('sharedAll') : r.key === NO_FARM ? t('noFarm') : r.label);
   const cropOf = (r) => farms.find((f) => f.id === r.key)?.crop;
   const farmPicture = (r) => (cropOf(r) ? <CropMeter crop={cropOf(r)} ratio={1} width={38} /> : r.key === SHARED ? <FarmsPicture kind="all" size={46} /> : <T weight="bold" size={30} color={C.soft}>?</T>);
-  const farmColor = (r) => CROP_CHART[cropOf(r)] ?? (r.key === SHARED ? theme.chartBought : '#6D7B95');
+  const farmColor = (r) => (cropOf(r) ? CROP_CHART[cropLook(cropOf(r))] : r.key === SHARED ? theme.chartBought : '#6D7B95');
   const productPicture = useProductPicture();
   const openFarm = (r) => router.push(r.key === NO_FARM ? '/farm/unassigned' : r.key === SHARED ? '/farm' : `/farm/${r.key}`);
 

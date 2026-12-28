@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { CATEGORIES, check, formatRupees, itemSchema, METHODS, SHARED, todayIST, toPaise, UNITS } from '@hishob/shared';
+import { CATEGORIES, check, formatRupees, itemName, itemSchema, METHODS, SHARED, todayIST, toPaise, UNITS } from '@hishob/shared';
 import { useLedger, useStore } from '../store/store';
 import { useI18n } from '../i18n';
 import { C, PAPER } from '../theme';
@@ -78,7 +78,8 @@ function ProductRow({ item, size = 56 }) {
 }
 
 export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
-  const { t, commonNames } = useI18n();
+  const { t, language } = useI18n();
+  const lists = useStore((s) => s.lists);
   const { shopList, bills } = useLedger();
   const known = useKnownProducts();
   const farms = useFarmOptions();
@@ -263,7 +264,8 @@ export function BillSteps({ shopId: firstShop, farmId: firstFarm, onSave }) {
     name: () => {
       const typed = draft.productName.trim().toLowerCase();
       const mine = known.filter((k) => k.category === draft.category).map((k) => k.productName);
-      const names = [...new Set([...mine, ...commonNames(draft.category)])].filter((n) => !typed || n.toLowerCase().includes(typed)).slice(0, 8);
+      const common = lists.filter((i) => i.category === draft.category && !i.hiddenAt).map((i) => itemName(i, language));
+      const names = [...new Set([...mine, ...common])].filter((n) => !typed || n.toLowerCase().includes(typed)).slice(0, 8);
       return (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

@@ -16,8 +16,8 @@ if (existing && existing.role !== 'ADMIN') {
 const passwordHash = await hashPassword(data.password);
 await db.user.upsert({
   where: { mobile: data.mobile },
-  create: { role: 'ADMIN', name: 'Admin', mobile: data.mobile, passwordHash, village: '', taluka: '', district: '', state: '' },
-  update: { passwordHash, tokenVersion: { increment: 1 } },
+  create: { role: 'ADMIN', name: 'Admin', mobile: data.mobile, passwordHash, rights: ['TEAM'], village: '', taluka: '', district: '', state: '' },
+  update: { passwordHash, rights: ['TEAM'], isActive: true, mustChangePassword: false, tokenVersion: { increment: 1 } },
 });
 console.log(`Admin account ready for ${data.mobile}. The password is ADMIN_PASSWORD in backend/.env.`);
 await db.$disconnect();

@@ -3,18 +3,10 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { db } from '../src/lib/db.js';
-import { hashPassword } from '../src/routes/auth.js';
-import { details, farmer, newMobile } from './helpers.js';
+import { adminUser, details, farmer, newMobile } from './helpers.js';
 
 let admin;
-before(async () => {
-  const mobile = newMobile();
-  await db.user.create({
-    data: { role: 'ADMIN', name: 'Asha', mobile, passwordHash: await hashPassword('admin-pass'), village: '', taluka: '', district: '', state: '' },
-  });
-  const { token } = (await request(app).post('/api/admin/login').send({ mobile, password: 'admin-pass' }).expect(200)).body;
-  admin = (method, path, data) => request(app)[method](`/api/admin${path}`).set('Authorization', `Bearer ${token}`).send(data);
-});
+before(async () => { admin = await adminUser(); });
 after(() => db.$disconnect());
 
 const person = () => { const { password, ...rest } = details(); return { ...rest, crop: 'onion', language: 'hi' }; };
